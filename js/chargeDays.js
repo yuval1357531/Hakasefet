@@ -74,7 +74,7 @@ function trackHTML(doneCount, lightColor, igniting) {
   const groups = PHASES.map((p) => {
     const last = p.days[p.days.length - 1];
     const state = doneCount > last ? 'is-done' : doneCount >= p.days[0] ? 'is-now' : '';
-    const steps = p.days.map((k) => `<span class="${k < doneCount ? 'is-lit' : ''}${k === doneCount ? ' is-next' : ''}" style="--c:${CHARGE_STEPS[k].color}">${kind(CHARGE_STEPS[k])}</span>`).join('');
+    const steps = p.days.map((k) => `<span data-day="${k + 1}" class="${k < doneCount ? 'is-lit' : ''}${k === doneCount ? ' is-next' : ''}" style="--c:${CHARGE_STEPS[k].color}">${kind(CHARGE_STEPS[k])}</span>`).join('');
     return `<div class="burn-group ${state}" style="--n:${p.days.length};--c:${CHARGE_STEPS[p.days[0]].color}"><div class="burn-group-steps">${steps}</div><b>${p.name}</b><small><em>${p.verb}</em> ${p.short}</small></div>`;
   }).join('');
   return `
@@ -88,29 +88,21 @@ function trackHTML(doneCount, lightColor, igniting) {
 }
 
 let current = null; // { uid, step } -- for the note inside the lesson
-// The master's student view: the same card, kept on this page only (nothing
-// is saved) -- the invitation, then day 1 once "start" is pressed.
-const previewState = { started: false, log: {}, today: '' };
+// The master's student view shows his OWN path (kept on the server like any
+// student's, so it stays where he left it), plus controls only he has: tap a
+// step to move the light there, tap it again to light it (step 7 -> the
+// crown), and ↺ to go back to before the start.
 const RESET = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>';
-function previewReset(root, session) {
-  previewState.log = {};
-  lsSet('hk_burn_seen_' + session.id, '');
+async function masterMove(root, session, done) {
+  if (done < 0) lsSet('hk_burn_seen_' + session.id, '');
+  await burnStore.masterSet(done);
   mountChargeDays(root, session, { preview: true });
 }
-function previewStep(root, session) {
-  const next = CHARGE_STEPS.find((st) => !previewState.log[st.id]);
-  if (!next) return;
-  previewState.log[next.id] = '2000-01-01'; // an earlier day: the following step is open at once
-  mountChargeDays(root, session, { preview: true, keep: true });
-}
-export async function mountChargeDays(root, session, { start = false, preview = false, keep = false } = {}) {
+
+export async function mountChargeDays(root, session, { start = false, preview = false } = {}) {
   const el = root.querySelector('#burnCard');
   if (!el || (session.role === 'admin' && !preview)) return;
-  if (preview && !keep) { // the master's view always opens on the invitation
-    previewState.started = start;
-    if (!start) { previewState.log = {}; lsSet('hk_burn_seen_' + session.id, ''); }
-  }
-  const state = preview ? previewState : await burnStore.sync(start);
+  const state = await burnStore.sync(start);
   if (!state || !el.isConnected) return;
   const { days, fresh } = plan(session.id, state);
   const doneCount = days.filter((d) => d === 'done').length;
@@ -187,7 +179,7 @@ export async function mountChargeDays(root, session, { start = false, preview = 
       r.className = 'burn-reset is-relic';
       r.setAttribute('aria-label', 'חזרה להתחלה');
       r.innerHTML = RESET;
-      r.addEventListener('click', () => previewReset(root, session));
+      r.addEventListener('click', () => masterMove(root, session, -1));
       el.appendChild(r);
     }
     markCrown(root);
@@ -205,8 +197,14 @@ export async function mountChargeDays(root, session, { start = false, preview = 
   el.querySelector('.burn-go')?.addEventListener('click', () => go(s, session.id));
   if (preview) {
     el.classList.add('is-preview');
-    el.querySelector('.burn-reset')?.addEventListener('click', () => previewReset(root, session));
-    el.querySelector('.burn-light')?.addEventListener('click', () => previewStep(root, session));
+    el.querySelector('.burn-reset')?.addEventListener('click', () => masterMove(root, session, -1));
+    el.querySelectorAll('.burn-group-steps span').forEach((sp) => {
+      sp.addEventListener('click', () => {
+        const day = Number(sp.dataset.day); // 1..7
+        masterMove(root, session, doneCount === day - 1 ? day : day - 1);
+      });
+    });
+    el.querySelector('.burn-light')?.addEventListener('click', () => masterMove(root, session, doneCount + 1));
   }
   el.querySelector('.burn-info')?.addEventListener('click', () => openInfo(false));
 }

@@ -15,6 +15,13 @@ export const burnStore = {
     return { started: !!r.out_started, log: r.out_log || {}, completed: !!r.out_completed, today: r.out_today };
   },
 
+  // Master only, his own path: move it to `done` steps (0..7), or -1 = back
+  // to before the start.
+  async masterSet(done) {
+    const { error } = await supabase.rpc('burn_master_set', { p_done: done });
+    return !error;
+  },
+
   // Master only (RLS): ids of the students who finished the path.
   async getCrowned() {
     const { data, error } = await supabase.from('burn_paths').select('user_id').not('completed_at', 'is', null);

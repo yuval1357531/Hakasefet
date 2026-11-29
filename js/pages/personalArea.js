@@ -42,12 +42,12 @@ import { helpTipHTML } from '../helpTip.js';
 import { auth } from '../auth.js';
 import { streakStore } from '../data/streakStore.js';
 import { chargeCardHTML, mountChargeDays } from '../chargeDays.js';
+import { showFirstHints } from '../firstHints.js';
 import {
   streakButtonHTML,
   leverHTML,
   fireHTML,
   igniteFlame,
-  wireFireDemo,
   masterFireHTML,
   wireMasterFire,
   wakeFires,
@@ -871,7 +871,8 @@ export async function mountPersonalPage(container, session) {
   let wheelHintDoneThisLoad = false;
   // Master-only: edit-mode toggle between the master's own page and a demo
   // student view; plus the streak-gifts manager's own list/edit state.
-  let masterViewAsStudent = false;
+  // The master's student view stays on across visits until he switches back.
+  let masterViewAsStudent = (() => { try { return localStorage.getItem('hk_master_view') === 'student'; } catch (e) { return false; } })();
   let streakRewardsCache = [];
   let streakClaimsCache = [];
   let editingStreakRewardId = null;
@@ -889,7 +890,7 @@ export async function mountPersonalPage(container, session) {
     });
     container.innerHTML = `
       <div class="admin-page personal-view-toggle-wrap">${personalViewToggleHTML(true)}</div>
-      <div class="admin-preview-tools"><button type="button" class="btn-ghost small" id="fireDemoBtn">הדגמת צמיחה</button></div>
+      ${auth.isEditMode() ? `<div class="admin-preview-tools"><label class="preview-day">ימים ברצף <input type="number" id="previewDayInput" min="1" max="120" inputmode="numeric" value="${previewDay}"></label></div>` : ''}
       ${html}`;
     wireViewToggle();
     wireTrailNote();
@@ -906,9 +907,19 @@ export async function mountPersonalPage(container, session) {
       { demoSpin: true }
     );
     mountStreak(container, DEMO_SESSION, { demoState: { ...DEMO_STREAK, currentStreak: previewDay, bestStreak: previewDay } });
-    mountChargeDays(container, DEMO_SESSION, { preview: true });
-    const fireDemoBtn = container.querySelector('#fireDemoBtn');
-    if (fireDemoBtn) wireFireDemo(container, fireDemoBtn);
+    // his own path, with his own controls (see chargeDays.js)
+    mountChargeDays(container, session, { preview: true }).then(() => showFirstHints(container, session.id));
+    // edit mode only: type the streak day to show (the fire, map and lever follow)
+    const dayInput = container.querySelector('#previewDayInput');
+    if (dayInput) {
+      dayInput.addEventListener('change', () => {
+        const v = Math.round(Number(dayInput.value));
+        if (!Number.isFinite(v) || v < 1) return;
+        previewDay = Math.min(120, v);
+        try { localStorage.setItem('hk_preview_day', String(previewDay)); } catch (e) { /* ignore */ }
+        renderStudentPreview();
+      });
+    }
     wireAttachmentLinks(container);
   }
 
@@ -916,6 +927,7 @@ export async function mountPersonalPage(container, session) {
     container.querySelectorAll('[data-personal-view]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         masterViewAsStudent = btn.dataset.personalView === 'student';
+        try { localStorage.setItem('hk_master_view', masterViewAsStudent ? 'student' : 'master'); } catch (e) { /* ignore */ }
         wheelDrawerOpen = false;
         boardModalOpen = false;
         trailModalOpen = false;
@@ -1017,7 +1029,7 @@ export async function mountPersonalPage(container, session) {
       wireTrailExpand(container);
       wireWheelDrawer();
       mountStreak(container, session);
-      mountChargeDays(container, session);
+      mountChargeDays(container, session).then(() => showFirstHints(container, session.id));
       const tabTimerEl = container.querySelector('#wheelTabTimer');
       mountDailyWheel(container.querySelector('#dailyWheel'), session, (display) => {
         if (tabTimerEl) tabTimerEl.textContent = display || 'זמין';
@@ -1130,7 +1142,7 @@ export async function mountPersonalPage(container, session) {
   let previewDay = (() => {
     try {
       const v = Number(localStorage.getItem('hk_preview_day'));
-      return Number.isFinite(v) && v >= 1 && v <= 70 ? v : 1;
+      return Number.isFinite(v) && v >= 1 && v <= 120 ? v : 1;
     } catch (e) {
       return 1;
     }

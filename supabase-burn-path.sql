@@ -73,3 +73,33 @@ end;
 $$;
 revoke all on function public.burn_sync(boolean) from public, anon;
 grant execute on function public.burn_sync(boolean) to authenticated;
+
+-- Master only, and only his own path: move it to any point (p_done = steps
+-- already done, 0..7) to show it, or -1 to go back to before the start.
+-- Earlier steps get earlier days, so the next step is open right away.
+create or replace function public.burn_master_set(p_done int)
+returns void language plpgsql security definer set search_path to 'public' as $$
+declare
+  uid uuid := auth.uid();
+  today date := (now() at time zone 'Asia/Jerusalem')::date;
+  steps text[] := hk_burn_steps();
+  l jsonb := '{}'::jsonb;
+  i int;
+begin
+  if uid is null or not hk_is_admin() then raise exception 'master only'; end if;
+  if p_done < 0 then
+    delete from public.burn_paths where user_id = uid;
+    return;
+  end if;
+  for i in 1..least(p_done, 7) loop
+    l := l || jsonb_build_object(steps[i], (today - (least(p_done, 7) - i + 1))::text);
+  end loop;
+  -- started_at = now: only lessons he opens from here on count, so the light
+  -- stays exactly where he put it
+  insert into public.burn_paths (user_id, started_at, log, completed_at)
+  values (uid, now(), l, case when p_done >= 7 then now() end)
+  on conflict (user_id) do update set started_at = now(), log = excluded.log, completed_at = excluded.completed_at;
+end;
+$$;
+revoke all on function public.burn_master_set(int) from public, anon;
+grant execute on function public.burn_master_set(int) to authenticated;
