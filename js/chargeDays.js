@@ -282,9 +282,9 @@ function crownMoment() {
   setTimeout(() => layer.remove(), 5000);
 }
 
-// "התחל": the first time a day leads into a section, show the way there --
-// the menu opens, the section lights up, the list scrolls to the lesson and it
-// glows -- then it opens. Later days in the same section go straight in.
+// Today's step: every time, show the way there -- the menu opens, the section
+// lights up, the list scrolls to the lesson and it glows -- then it opens, so
+// the student learns where everything lives.
 async function waitFor(sel, ms = 6000) {
   const t = Date.now();
   while (Date.now() - t < ms) {
@@ -296,10 +296,7 @@ async function waitFor(sel, ms = 6000) {
 }
 async function go(step, uid) {
   const target = `#/${step.section}/lesson/${step.id}`;
-  const seenKey = `hk_charge_tour_${uid}_${step.section}`;
-  let seen = false;
-  try { seen = localStorage.getItem(seenKey) === '1'; localStorage.setItem(seenKey, '1'); } catch (e) { /* ignore */ }
-  if (seen || still()) { window.location.hash = target; return; }
+  if (still()) { window.location.hash = target; return; }
 
   document.body.classList.add('charge-touring');
   try {
