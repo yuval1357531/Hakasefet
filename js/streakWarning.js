@@ -9,6 +9,15 @@ import { streakStore } from './data/streakStore.js';
 const WARN_MS = 8 * 60 * 60 * 1000;
 const RECHECK_MS = 10 * 60 * 1000;
 
+// Shabbat (Friday 18:00 to Saturday 20:00, Israel time): the streak clock is
+// frozen on the server, so there is nothing to warn about.
+function inShabbat(ms) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', weekday: 'short', hour: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(ms));
+  const day = parts.find((p) => p.type === 'weekday').value;
+  const hour = Number(parts.find((p) => p.type === 'hour').value);
+  return (day === 'Fri' && hour >= 18) || (day === 'Sat' && hour < 20);
+}
+
 function leftText(ms) {
   const hours = Math.floor(ms / 3600000);
   if (hours >= 2) return `נשארו ${hours} שעות`;
@@ -25,7 +34,8 @@ export function initStreakWarning() {
 
   function paint() {
     const left = state && state.deadline ? state.deadline - (Date.now() + state.skew) : 0;
-    const show = !dismissed && state && state.currentStreak > 0 && left > 0 && left <= WARN_MS;
+    const show = !dismissed && state && state.currentStreak > 0 && left > 0 && left <= WARN_MS
+      && !inShabbat(Date.now() + state.skew);
     if (!show) {
       if (el) el.remove();
       el = null;

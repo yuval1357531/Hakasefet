@@ -3,6 +3,8 @@
 פרויקט אתר סטטי (HTML/CSS/JS + Supabase + Vercel serverless functions). נפרס לפרודקשן בקישור הקבוע:
 https://hakasefet-vault.vercel.app
 
+**מפת המערכת המלאה, התחברות כמאסטר ובנייה מחדש מאפס:** [SYSTEM-REBUILD.md](SYSTEM-REBUILD.md). מבנה המסד המלא נמצא ב-`supabase-full-schema.sql`.
+
 ## מבנה הפרויקט
 - `index.html`, `login.html`, `dashboard.html` — הדפים הראשיים
 - `css/theme.css` — טוקנים/עיצוב בסיס משותף לכל האתר
