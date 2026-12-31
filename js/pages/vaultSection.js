@@ -217,8 +217,9 @@ export async function mountVaultHome(container, section, session) {
       const done = completedIds.has(lesson.id);
       const titleHTML = escapeHtml(lesson.title);
       return `
-        <a class="lesson-tab ${done ? 'is-done' : ''}${lesson.justMelted ? ' is-just-melted' : ''}" href="#/${section.id}/lesson/${lesson.id}">
+        <a class="lesson-tab ${done ? 'is-done' : ''}${lesson.justMelted ? ' is-just-melted' : ''}${lesson.thumbUrl ? ' has-thumb' : ''}" href="#/${section.id}/lesson/${lesson.id}">
           <span class="lesson-tab-check">${done ? '✓' : ''}</span>
+          ${lesson.thumbUrl ? `<img class="lesson-tab-thumb" src="${escapeAttr(lesson.thumbUrl)}" alt="" loading="lazy" decoding="async">` : ''}
           <span class="lesson-tab-title">${titleHTML}</span>
         </a>`;
     }
@@ -253,6 +254,8 @@ export async function mountVaultHome(container, section, session) {
             <span class="lesson-tab-title">${titleHTML}</span>
           </a>
           <button type="button" class="lesson-row-edit" data-lesson-action="edit-title" data-lesson-id="${lesson.id}" title="עריכת שם">✎</button>
+          <button type="button" class="lesson-row-edit lesson-row-thumb ${lesson.thumbUrl ? 'has-thumb' : ''}" data-lesson-action="thumb" data-lesson-id="${lesson.id}" title="${lesson.thumbUrl ? 'החלפת תמונה' : 'הוספת תמונה'}">${lesson.thumbUrl ? `<img src="${escapeAttr(lesson.thumbUrl)}" alt="" loading="lazy">` : '🖼'}</button>
+          ${lesson.thumbUrl ? `<button type="button" class="lesson-row-edit lesson-row-thumb-clear" data-lesson-action="thumb-clear" data-lesson-id="${lesson.id}" title="הסרת תמונה">✕</button>` : ''}
           ${
             group
               ? `<button type="button" class="lesson-row-edit lesson-row-feature ${group.featuredLessonId === lesson.id ? 'is-featured' : ''}" data-lesson-action="feature" data-group-id="${escapeAttr(group.id)}" data-lesson-id="${lesson.id}" title="${group.featuredLessonId === lesson.id ? 'ביטול בונוס מומלץ' : 'סימון כבונוס מומלץ'}">${group.featuredLessonId === lesson.id ? '★' : '☆'}</button>`
@@ -599,6 +602,32 @@ export async function mountVaultHome(container, section, session) {
           const next = groups[gi].featuredLessonId === id ? null : id;
           const updated = await vaultStore.groups.update(groups[gi].id, { featuredLessonId: next });
           if (updated) groups[gi] = updated;
+          paint();
+        } else if (action === 'thumb') {
+          const input = document.createElement('input');
+          input.type = 'file';
+          input.accept = 'image/*';
+          input.addEventListener('change', async () => {
+            const file = input.files && input.files[0];
+            if (!file) return;
+            btn.disabled = true;
+            btn.textContent = '…';
+            const updated = await vaultStore.lessons.setThumb(id, file);
+            if (updated) {
+              const idx = lessons.findIndex((l) => l.id === id);
+              if (idx !== -1) lessons[idx] = { ...lessons[idx], thumbUrl: updated.thumbUrl };
+            } else {
+              alert('העלאת התמונה נכשלה, נסה שוב');
+            }
+            paint();
+          });
+          input.click();
+        } else if (action === 'thumb-clear') {
+          const updated = await vaultStore.lessons.clearThumb(id);
+          if (updated) {
+            const idx = lessons.findIndex((l) => l.id === id);
+            if (idx !== -1) lessons[idx] = { ...lessons[idx], thumbUrl: '' };
+          }
           paint();
         } else if (action === 'edit-title') {
           editingLessonTitleId = id;

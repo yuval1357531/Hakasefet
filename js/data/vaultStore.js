@@ -17,6 +17,7 @@ function toLesson(row) {
     order: row.order,
     isActive: row.is_active,
     unlockStreak: row.unlock_streak ?? null,
+    thumbUrl: row.thumb_url || '',
   };
 }
 
@@ -161,7 +162,59 @@ async function reorder(table, id, direction) {
   await supabase.from(table).update({ order: a.order }).eq('id', b.id);
 }
 
+
+// Lesson thumbnails: shrunk in the browser to a ~480px-wide WebP (about
+// 30-60KB) before upload, stored in the PUBLIC 'lesson-thumbs' bucket
+// (images only, 1MB cap, master-only write via storage RLS) so every
+// student loads them straight from the CDN with no signed-URL round trip.
+async function shrinkToWebp(file, maxW = 480) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, maxW / bmp.width);
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * scale);
+  c.height = Math.round(bmp.height * scale);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close && bmp.close();
+  return await new Promise((res) => c.toBlob(res, 'image/webp', 0.78));
+}
+
+function thumbPath(url) {
+  const marker = '/lesson-thumbs/';
+  const idx = (url || '').indexOf(marker);
+  return idx === -1 ? null : decodeURIComponent(url.slice(idx + marker.length));
+}
+
+async function uploadLessonThumb(lessonId, file) {
+  if (!file || !/^image\//.test(file.type)) return { url: null, reason: 'invalid_type' };
+  let blob;
+  try { blob = await shrinkToWebp(file); } catch (e) { return { url: null, reason: 'invalid_type' }; }
+  if (!blob) return { url: null, reason: 'invalid_type' };
+  const path = `${makeId(lessonId)}.webp`;
+  const { error } = await supabase.storage.from('lesson-thumbs').upload(path, blob, { contentType: 'image/webp', cacheControl: '31536000' });
+  if (error) return { url: null, reason: 'upload_failed', message: error.message };
+  const { data } = supabase.storage.from('lesson-thumbs').getPublicUrl(path);
+  return { url: data?.publicUrl || null, reason: data?.publicUrl ? null : 'upload_failed' };
+}
+
 const lessonsApi = {
+  // Uploads a new thumbnail, saves it on the lesson, then removes the old
+  // file so replacing never leaves orphans. Returns the updated lesson or null.
+  async setThumb(id, file) {
+    const before = await supabase.from('vault_lessons').select('thumb_url').eq('id', id).maybeSingle();
+    const up = await uploadLessonThumb(id, file);
+    if (!up.url) return null;
+    const updated = await this.update(id, { thumbUrl: up.url });
+    const oldPath = thumbPath(before.data && before.data.thumb_url);
+    if (updated && oldPath) await supabase.storage.from('lesson-thumbs').remove([oldPath]);
+    return updated;
+  },
+  async clearThumb(id) {
+    const before = await supabase.from('vault_lessons').select('thumb_url').eq('id', id).maybeSingle();
+    const updated = await this.update(id, { thumbUrl: '' });
+    const oldPath = thumbPath(before.data && before.data.thumb_url);
+    if (updated && oldPath) await supabase.storage.from('lesson-thumbs').remove([oldPath]);
+    return updated;
+  },
   async getAll() {
     const { data, error } = await supabase.from('vault_lessons').select('*').order('order', { ascending: true });
     if (error || !data) return [];
@@ -205,6 +258,7 @@ const lessonsApi = {
     if (changes.isActive !== undefined) payload.is_active = changes.isActive;
     if (changes.unlockStreak !== undefined) payload.unlock_streak = changes.unlockStreak;
     if (changes.order !== undefined) payload.order = changes.order;
+    if (changes.thumbUrl !== undefined) payload.thumb_url = changes.thumbUrl;
     const { data, error } = await supabase.from('vault_lessons').update(payload).eq('id', id).select().single();
     if (error || !data) return null;
     return toLesson(data);

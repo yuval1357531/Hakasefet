@@ -7020,3 +7020,22 @@ body[data-burn="7"] .spine-col .vert:nth-child(-n+7)::before, body[data-burn="7"
 @media (max-width: 600px) {
   .vault-bonus-toggle { font-size: 17px; padding: 12px 16px; gap: 10px; }
 }
+
+/* Lesson thumbnails (vault portal): a small 16:9 image right of the name
+   (RTL), only when the master uploaded one -- rows without a thumbnail
+   stay exactly as before. Lazy-loaded, ~30-60KB WebP each. */
+.lesson-tab.has-thumb { min-height: 66px; padding-block: 8px; }
+.lesson-tab-thumb {
+  width: 80px;
+  height: 45px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border-gold-soft);
+  background: var(--obsidian-raised);
+}
+.lesson-row-thumb.has-thumb { padding: 0; overflow: hidden; width: 44px; }
+.lesson-row-thumb img { width: 44px; height: 25px; object-fit: cover; display: block; border-radius: 5px; }
+@media (max-width: 600px) {
+  .lesson-tab-thumb { width: 68px; height: 38px; }
+}
