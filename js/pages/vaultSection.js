@@ -254,8 +254,6 @@ export async function mountVaultHome(container, section, session) {
             <span class="lesson-tab-title">${titleHTML}</span>
           </a>
           <button type="button" class="lesson-row-edit" data-lesson-action="edit-title" data-lesson-id="${lesson.id}" title="עריכת שם">✎</button>
-          <button type="button" class="lesson-row-edit lesson-row-thumb ${lesson.thumbUrl ? 'has-thumb' : ''}" data-lesson-action="thumb" data-lesson-id="${lesson.id}" title="${lesson.thumbUrl ? 'החלפת תמונה' : 'הוספת תמונה'}">${lesson.thumbUrl ? `<img src="${escapeAttr(lesson.thumbUrl)}" alt="" loading="lazy">` : '🖼'}</button>
-          ${lesson.thumbUrl ? `<button type="button" class="lesson-row-edit lesson-row-thumb-clear" data-lesson-action="thumb-clear" data-lesson-id="${lesson.id}" title="הסרת תמונה">✕</button>` : ''}
           ${
             group
               ? `<button type="button" class="lesson-row-edit lesson-row-feature ${group.featuredLessonId === lesson.id ? 'is-featured' : ''}" data-lesson-action="feature" data-group-id="${escapeAttr(group.id)}" data-lesson-id="${lesson.id}" title="${group.featuredLessonId === lesson.id ? 'ביטול בונוס מומלץ' : 'סימון כבונוס מומלץ'}">${group.featuredLessonId === lesson.id ? '★' : '☆'}</button>`
@@ -603,32 +601,6 @@ export async function mountVaultHome(container, section, session) {
           const updated = await vaultStore.groups.update(groups[gi].id, { featuredLessonId: next });
           if (updated) groups[gi] = updated;
           paint();
-        } else if (action === 'thumb') {
-          const input = document.createElement('input');
-          input.type = 'file';
-          input.accept = 'image/*';
-          input.addEventListener('change', async () => {
-            const file = input.files && input.files[0];
-            if (!file) return;
-            btn.disabled = true;
-            btn.textContent = '…';
-            const updated = await vaultStore.lessons.setThumb(id, file);
-            if (updated) {
-              const idx = lessons.findIndex((l) => l.id === id);
-              if (idx !== -1) lessons[idx] = { ...lessons[idx], thumbUrl: updated.thumbUrl };
-            } else {
-              alert('העלאת התמונה נכשלה, נסה שוב');
-            }
-            paint();
-          });
-          input.click();
-        } else if (action === 'thumb-clear') {
-          const updated = await vaultStore.lessons.clearThumb(id);
-          if (updated) {
-            const idx = lessons.findIndex((l) => l.id === id);
-            if (idx !== -1) lessons[idx] = { ...lessons[idx], thumbUrl: '' };
-          }
-          paint();
         } else if (action === 'edit-title') {
           editingLessonTitleId = id;
           paint();
@@ -807,11 +779,30 @@ export async function mountVaultLesson(container, section, lesson, session) {
         )
       : '';
 
+    const thumbManagerBlockHTML = editMode
+      ? accordionHTML(
+          'lesson-thumb-manage',
+          'ערוך תמונת שיעור',
+          `<div class="lesson-thumb-manage">
+            ${freshLesson.thumbUrl
+              ? `<img class="lesson-thumb-preview" src="${escapeAttr(freshLesson.thumbUrl)}" alt="">`
+              : '<p class="lesson-thumb-empty">אין עדיין תמונה לשיעור הזה</p>'}
+            <div class="lesson-thumb-actions">
+              <button type="button" class="btn-gold" id="lessonThumbUpload">${freshLesson.thumbUrl ? 'החלפת תמונה' : 'העלאת תמונה'}</button>
+              ${freshLesson.thumbUrl ? '<button type="button" class="btn-ghost danger" id="lessonThumbClear">הסרת תמונה</button>' : ''}
+            </div>
+            <p class="lesson-thumb-status" id="lessonThumbStatus"></p>
+          </div>`,
+          { isOpen: openAccordions.has('lesson-thumb-manage') }
+        )
+      : '';
+
     container.innerHTML = `
       ${backButtonHTML()}
       <div class="admin-page">
         ${trailNotesBlockHTML}
         ${trailManagerBlockHTML}
+        ${thumbManagerBlockHTML}
         <div class="panel-card lesson-panel">
           <div class="lesson-page-title">
             <h1 class="gold-title lesson-title-heading">${titleHTML}</h1>
@@ -938,6 +929,41 @@ export async function mountVaultLesson(container, section, lesson, session) {
       getEditingId: () => editingTrailId,
       setEditingId: (v) => { editingTrailId = v; },
     });
+    const thumbUploadBtn = container.querySelector('#lessonThumbUpload');
+    if (thumbUploadBtn) {
+      thumbUploadBtn.addEventListener('click', () => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.addEventListener('change', async () => {
+          const file = input.files && input.files[0];
+          if (!file) return;
+          const status = container.querySelector('#lessonThumbStatus');
+          thumbUploadBtn.disabled = true;
+          if (status) status.textContent = 'מעלה תמונה...';
+          const updated = await vaultStore.lessons.setThumb(freshLesson.id, file);
+          if (updated) {
+            freshLesson = { ...freshLesson, thumbUrl: updated.thumbUrl };
+            openAccordions.add('lesson-thumb-manage');
+            paint();
+          } else {
+            thumbUploadBtn.disabled = false;
+            if (status) status.textContent = 'העלאת התמונה נכשלה, נסה שוב';
+          }
+        });
+        input.click();
+      });
+    }
+    const thumbClearBtn = container.querySelector('#lessonThumbClear');
+    if (thumbClearBtn) {
+      thumbClearBtn.addEventListener('click', async () => {
+        thumbClearBtn.disabled = true;
+        const updated = await vaultStore.lessons.clearThumb(freshLesson.id);
+        if (updated) freshLesson = { ...freshLesson, thumbUrl: '' };
+        openAccordions.add('lesson-thumb-manage');
+        paint();
+      });
+    }
     wireAccordions(container, { state: openAccordions, rerender: paint });
     wireTrailNotesJournalSave(container, { journalStore, session, sectionId: 'vault', lessonId: freshLesson.id });
     wireTrailExpand(container);

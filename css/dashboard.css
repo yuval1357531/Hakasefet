@@ -7034,8 +7034,26 @@ body[data-burn="7"] .spine-col .vert:nth-child(-n+7)::before, body[data-burn="7"
   border: 1px solid var(--border-gold-soft);
   background: var(--obsidian-raised);
 }
-.lesson-row-thumb.has-thumb { padding: 0; overflow: hidden; width: 44px; }
-.lesson-row-thumb img { width: 44px; height: 25px; object-fit: cover; display: block; border-radius: 5px; }
+.lesson-thumb-manage { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.lesson-thumb-preview { width: 220px; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; border: 1px solid var(--border-gold-soft); }
+.lesson-thumb-empty, .lesson-thumb-status { margin: 0; font-size: 13px; color: var(--text-muted); }
+.lesson-thumb-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 600px) {
   .lesson-tab-thumb { width: 68px; height: 38px; }
+}
+
+/* "צידה לדרך": only the first 3 cards show until "יש עוד כלים" is tapped
+   (trailNotesHTML / wireTrailExpand add .is-expanded) -- the collapse rule
+   the button was written for, which was missing so the button did nothing. */
+.trail-notes:not(.is-expanded) .trail-note-list > .trail-note-item:nth-child(n+4) { display: none; }
+.trail-notes.is-expanded .trail-notes-more-btn { display: none; }
+.trail-notes-more-btn {
+  margin-top: 10px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--gold-light);
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
 }
