@@ -169,6 +169,37 @@ export async function mountVaultHome(container, section, session) {
     highlights = hl;
   }
 
+  // Edit mode shows the same split the student sees: the regular lessons
+  // first, then each lesson-group (e.g. the bonuses) as its own list --
+  // every list with its own "הוספת שיעור חדש" at its bottom. Unlike
+  // organizeLessonsByGroup, empty buckets are kept so a list can still
+  // receive its first lesson.
+  function editBuckets() {
+    const groupedIds = new Set();
+    groups.forEach((g) => (g.linkedLessonIds || []).forEach((id) => groupedIds.add(id)));
+    const buckets = [{ group: null, lessons: lessons.filter((l) => !groupedIds.has(l.id)) }];
+    groups.forEach((g) => {
+      const inGroup = (g.linkedLessonIds || []).map((id) => lessons.find((l) => l.id === id)).filter(Boolean);
+      buckets.push({ group: g, lessons: inGroup });
+    });
+    return buckets;
+  }
+
+  // Writes one clean, unique `order` (0..n-1) following the bucket order,
+  // touching only rows whose number actually changed. Duplicate order
+  // values used to make a swap a no-op, which is why moves didn't stick.
+  async function persistOrder(buckets) {
+    const flat = buckets.flatMap((b) => b.lessons);
+    await Promise.all(
+      flat.map((l, i) => {
+        if (l.order === i) return null;
+        l.order = i;
+        return vaultStore.lessons.update(l.id, { order: i });
+      })
+    );
+    lessons = flat.concat(lessons.filter((l) => !flat.includes(l)));
+  }
+
   function paint() {
     const editMode = auth.isEditMode();
     const label = (sectionRecord && sectionRecord.title) || section.label;
@@ -224,8 +255,6 @@ export async function mountVaultHome(container, section, session) {
           <button type="button" class="lesson-row-delete" data-lesson-action="delete" data-lesson-id="${lesson.id}" title="מחיקה">🗑</button>
         </div>`;
     }
-
-    const tabs = visibleLessons.map((lesson) => (editMode ? lessonRowManageHTML(lesson) : lessonTabHTML(lesson))).join('');
 
     // Student view only: lessons grouped under their own quiet text
     // headers (חלוקה פנימית) -- ungrouped lessons render exactly like
@@ -335,20 +364,29 @@ export async function mountVaultHome(container, section, session) {
     // lesson list, sized like a normal lesson row when collapsed; opens
     // in place (no reload) via the same accordion mechanism as every
     // other management panel.
-    const addLessonRowHTML = editMode
-      ? accordionHTML(
-          'add-lesson',
-          'הוספת שיעור חדש',
-          `
-        <form id="addLessonForm" novalidate>
+    const addLessonRowHTML = (group) => {
+      const key = group ? `add-lesson-${group.id}` : 'add-lesson';
+      return accordionHTML(
+        key,
+        'הוספת שיעור חדש',
+        `
+        <form class="add-lesson-form" data-group-id="${group ? escapeAttr(group.id) : ''}" novalidate>
           <div class="field-group">
-            <label for="newLessonTitle">כותרת השיעור</label>
-            <input type="text" id="newLessonTitle" placeholder="שם השיעור החדש">
+            <label for="${key}-title">כותרת השיעור</label>
+            <input type="text" id="${key}-title" class="new-lesson-title" placeholder="שם השיעור החדש">
           </div>
           <div class="form-actions"><button type="submit" class="btn-gold">הוספת שיעור</button></div>
         </form>`,
-          { isOpen: openAccordions.has('add-lesson'), extraCardClass: 'lesson-row-add' }
-        )
+        { isOpen: openAccordions.has(key), extraCardClass: 'lesson-row-add' }
+      );
+    };
+    const editListsHTML = editMode
+      ? editBuckets()
+          .map(({ group, lessons: bucketLessons }) => {
+            const header = group ? lessonGroupHeaderHTML(group.name) : '';
+            return `${header}<div class="lesson-tabs is-editing">${bucketLessons.map(lessonRowManageHTML).join('')}${addLessonRowHTML(group)}</div>`;
+          })
+          .join('')
       : '';
 
     container.innerHTML = `
@@ -366,7 +404,7 @@ export async function mountVaultHome(container, section, session) {
         ${empty}
         ${
           editMode
-            ? `<div class="lesson-tabs is-editing">${tabs}${addLessonRowHTML}</div>`
+            ? editListsHTML
             : groupedLessonListHTML
         }
       </div>
@@ -384,13 +422,23 @@ export async function mountVaultHome(container, section, session) {
     });
     wireReorderButtons(container, {
       onMove: async (id, dir) => {
-        if (dir === 'up') await vaultStore.lessons.moveUp(id);
-        else await vaultStore.lessons.moveDown(id);
-        const idx = lessons.findIndex((l) => l.id === id);
+        // Moves stay inside the lesson's own list (regular / a group).
+        const buckets = editBuckets();
+        const bucket = buckets.find((b) => b.lessons.some((l) => l.id === id));
+        if (!bucket) return;
+        const list = bucket.lessons.slice();
+        const idx = list.findIndex((l) => l.id === id);
         const swapIdx = dir === 'up' ? idx - 1 : idx + 1;
-        if (idx !== -1 && swapIdx >= 0 && swapIdx < lessons.length) {
-          [lessons[idx], lessons[swapIdx]] = [lessons[swapIdx], lessons[idx]];
+        if (swapIdx < 0 || swapIdx >= list.length) return;
+        [list[idx], list[swapIdx]] = [list[swapIdx], list[idx]];
+        bucket.lessons = list;
+        if (bucket.group) {
+          // A group's display order is its linked-ids array.
+          const updated = await vaultStore.groups.update(bucket.group.id, { linkedLessonIds: list.map((l) => l.id) });
+          const gi = groups.findIndex((g) => g.id === bucket.group.id);
+          if (updated && gi !== -1) groups[gi] = updated;
         }
+        await persistOrder(buckets);
       },
       rerender: paint,
     });
@@ -465,18 +513,28 @@ export async function mountVaultHome(container, section, session) {
     });
     wireUnlockForms(container, { store: vaultStore, lessons, setEditing: (v) => { editingUnlockId = v; }, rerender: paint });
 
-    const addForm = container.querySelector('#addLessonForm');
-    if (addForm) {
+    // Each list's own add form drops the new lesson straight at the end
+    // of THAT list -- no dragging it above the bonuses anymore.
+    container.querySelectorAll('.add-lesson-form').forEach((addForm) => {
       addForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const input = container.querySelector('#newLessonTitle');
-        const title = input.value.trim();
+        const title = addForm.querySelector('.new-lesson-title').value.trim();
         if (!title) return;
         const created = await vaultStore.lessons.create({ title });
-        if (created) lessons.push(created);
+        if (created) {
+          lessons.push(created);
+          const groupId = addForm.dataset.groupId;
+          const gi = groupId ? groups.findIndex((g) => g.id === groupId) : -1;
+          if (gi !== -1) {
+            const ids = [...(groups[gi].linkedLessonIds || []), created.id];
+            const updated = await vaultStore.groups.update(groupId, { linkedLessonIds: ids });
+            if (updated) groups[gi] = updated;
+          }
+          await persistOrder(editBuckets());
+        }
         paint();
       });
-    }
+    });
 
     container.querySelectorAll('[data-lesson-action]').forEach((btn) => {
       btn.addEventListener('click', async (e) => {
