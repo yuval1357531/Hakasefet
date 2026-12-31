@@ -44,6 +44,8 @@ function toTopic(row) {
     name: row.name,
     order: row.order,
     linkedLessonIds: row.linked_lesson_ids || [],
+    // vault_lesson_groups only (topics have no such column -> null).
+    featuredLessonId: row.featured_lesson_id ?? null,
   };
 }
 
@@ -377,6 +379,7 @@ const groupsApi = {
     const payload = {};
     if (changes.name !== undefined) payload.name = changes.name;
     if (changes.linkedLessonIds !== undefined) payload.linked_lesson_ids = changes.linkedLessonIds;
+    if (changes.featuredLessonId !== undefined) payload.featured_lesson_id = changes.featuredLessonId;
     const { data, error } = await supabase.from('vault_lesson_groups').update(payload).eq('id', id).select().single();
     if (error || !data) return null;
     return toTopic(data);

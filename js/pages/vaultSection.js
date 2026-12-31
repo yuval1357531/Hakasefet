@@ -137,6 +137,9 @@ export async function mountVaultHome(container, section, session) {
   // Which lesson-group (if any) the master is currently editing in "ניהול
   // סקשני שיעורים".
   let editingGroupId = null;
+  // Which bonus folders (lesson groups) the student has opened -- local UI
+  // state only, closed by default.
+  const openBonusGroups = new Set();
 
   // Local state -- fetched once by loadData(), then patched in place by
   // each action. paint() only ever reads from these, never the network.
@@ -220,7 +223,7 @@ export async function mountVaultHome(container, section, session) {
         </a>`;
     }
 
-    function lessonRowManageHTML(lesson) {
+    function lessonRowManageHTML(lesson, group = null) {
       // One clean row per lesson instead of a pill + a block of buttons
       // underneath it -- reorder on the row's leading (right, RTL) side,
       // title (ellipsis-truncated if long) in the middle, and a fixed
@@ -250,6 +253,11 @@ export async function mountVaultHome(container, section, session) {
             <span class="lesson-tab-title">${titleHTML}</span>
           </a>
           <button type="button" class="lesson-row-edit" data-lesson-action="edit-title" data-lesson-id="${lesson.id}" title="עריכת שם">✎</button>
+          ${
+            group
+              ? `<button type="button" class="lesson-row-edit lesson-row-feature ${group.featuredLessonId === lesson.id ? 'is-featured' : ''}" data-lesson-action="feature" data-group-id="${escapeAttr(group.id)}" data-lesson-id="${lesson.id}" title="${group.featuredLessonId === lesson.id ? 'ביטול בונוס מומלץ' : 'סימון כבונוס מומלץ'}">${group.featuredLessonId === lesson.id ? '★' : '☆'}</button>`
+              : ''
+          }
           ${unlockButtonHTML(lesson)}
           <button type="button" class="lesson-row-toggle ${!lesson.isActive ? 'is-hidden' : ''}" data-lesson-action="toggle-active" data-lesson-id="${lesson.id}" title="${lesson.isActive ? 'הסתרה' : 'הפעלה'}">${lesson.isActive ? '👁' : '🚫'}</button>
           <button type="button" class="lesson-row-delete" data-lesson-action="delete" data-lesson-id="${lesson.id}" title="מחיקה">🗑</button>
@@ -262,14 +270,40 @@ export async function mountVaultHome(container, section, session) {
     // management list untouched, per the "לא ליצור ממשק מסורבל" scope --
     // group ASSIGNMENT happens in its own small accordion below, not by
     // reorganizing this list.
-    const groupedLessonListHTML = !editMode
-      ? organizeLessonsByGroup(visibleLessons, groups)
-          .map(({ group, lessons: bucketLessons }) => {
-            const header = group ? lessonGroupHeaderHTML(group.name) : '';
-            return `${header}<div class="lesson-tabs-scroll"><div class="lesson-tabs">${bucketLessons.map(lessonTabHTML).join('')}</div></div>`;
+    const studentBuckets = !editMode ? organizeLessonsByGroup(visibleLessons, groups) : [];
+    const groupedLessonListHTML = studentBuckets
+      .filter((b) => !b.group)
+      .map((b) => `<div class="lesson-tabs-scroll"><div class="lesson-tabs">${b.lessons.map(lessonTabHTML).join('')}</div></div>`)
+      .join('');
+    // "בונוס מומלץ" -- the one bonus the master starred, at the top of the
+    // portal; then each bonus folder as a "לחץ עליי" button that opens it.
+    const featuredBonusHTML = !editMode
+      ? groups
+          .map((g) => {
+            const fl = g.featuredLessonId && lessons.find((l) => l.id === g.featuredLessonId);
+            if (!fl) return '';
+            return `
+        <div class="vault-featured-bonus">
+          <div class="vault-featured-label">★ בונוס מומלץ</div>
+          <div class="lesson-tabs">${lessonTabHTML(fl)}</div>
+        </div>`;
           })
           .join('')
       : '';
+    const bonusFoldersHTML = studentBuckets
+      .filter((b) => b.group)
+      .map(({ group, lessons: bucketLessons }) => {
+        const open = openBonusGroups.has(group.id);
+        return `
+        <div class="vault-bonus-block">
+          <button type="button" class="vault-bonus-toggle ${open ? 'is-open' : ''}" data-bonus-group="${escapeAttr(group.id)}" aria-expanded="${open}">
+            <span>${escapeHtml(group.name)} <span class="topics-filter-hint">(לחץ עליי)</span></span>
+            <span class="vault-bonus-chevron" aria-hidden="true">▾</span>
+          </button>
+          ${open ? `<div class="lesson-tabs-scroll"><div class="lesson-tabs">${bucketLessons.map(lessonTabHTML).join('')}</div></div>` : ''}
+        </div>`;
+      })
+      .join('');
 
     const empty =
       lessons.length === 0
@@ -381,12 +415,15 @@ export async function mountVaultHome(container, section, session) {
       );
     };
     const editListsHTML = editMode
-      ? editBuckets()
-          .map(({ group, lessons: bucketLessons }) => {
-            const header = group ? lessonGroupHeaderHTML(group.name) : '';
-            return `${header}<div class="lesson-tabs is-editing">${bucketLessons.map(lessonRowManageHTML).join('')}${addLessonRowHTML(group)}</div>`;
-          })
-          .join('')
+      ? (() => {
+          const eb = editBuckets();
+          return [...eb.slice(1), eb[0]]
+            .map(({ group, lessons: bucketLessons }) => {
+              const header = lessonGroupHeaderHTML(group ? group.name : 'שיעורים');
+              return `${header}<div class="lesson-tabs is-editing">${bucketLessons.map((l) => lessonRowManageHTML(l, group)).join('')}${addLessonRowHTML(group)}</div>`;
+            })
+            .join('');
+        })()
       : '';
 
     container.innerHTML = `
@@ -400,6 +437,8 @@ export async function mountVaultHome(container, section, session) {
         ${highlightsTriggerHTML}
         ${topicsManagerBlockHTML}
         ${groupsManagerBlockHTML}
+        ${featuredBonusHTML}
+        ${bonusFoldersHTML}
         ${topicsFilterMarkup}
         ${empty}
         ${
@@ -513,6 +552,15 @@ export async function mountVaultHome(container, section, session) {
     });
     wireUnlockForms(container, { store: vaultStore, lessons, setEditing: (v) => { editingUnlockId = v; }, rerender: paint });
 
+    container.querySelectorAll('[data-bonus-group]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.bonusGroup;
+        if (openBonusGroups.has(id)) openBonusGroups.delete(id);
+        else openBonusGroups.add(id);
+        paint();
+      });
+    });
+
     // Each list's own add form drops the new lesson straight at the end
     // of THAT list -- no dragging it above the bonuses anymore.
     container.querySelectorAll('.add-lesson-form').forEach((addForm) => {
@@ -544,6 +592,13 @@ export async function mountVaultHome(container, section, session) {
         const action = btn.dataset.lessonAction;
         if (action === 'edit-unlock') {
           editingUnlockId = id;
+          paint();
+        } else if (action === 'feature') {
+          const gi = groups.findIndex((g) => g.id === btn.dataset.groupId);
+          if (gi === -1) return;
+          const next = groups[gi].featuredLessonId === id ? null : id;
+          const updated = await vaultStore.groups.update(groups[gi].id, { featuredLessonId: next });
+          if (updated) groups[gi] = updated;
           paint();
         } else if (action === 'edit-title') {
           editingLessonTitleId = id;
