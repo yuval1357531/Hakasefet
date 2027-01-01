@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>תצוגת נטפליקס לכספת: שלושה כיוונים (הדמיה בלבד)</title>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#020305;color:#f2f5fa;font-family:'Assistant',sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}a{color:inherit;text-decoration:none;-webkit-user-drag:none}
+.ph{--c:60,110,220;max-width:390px;margin:0 auto;min-height:100vh;background:#06080d;position:relative;overflow:hidden;padding-bottom:50px}
+.mock{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px 12px;position:relative;z-index:5}
+.mock button{background:none;border:1px dashed #435066;border-radius:9px;padding:8px 2px;font-size:13px;font-weight:700;color:#98a5b8}.mock .on{border:1px solid #ffd98a;color:#ffd98a}
+.v{display:none;position:relative}.v.on{display:block}
+.num{display:block;font-size:13px;font-weight:700;color:#ffcf7d}
+h3{font-size:18px;font-weight:800;margin:0;padding:0 16px 10px}
+.sq{display:block;aspect-ratio:1;background:#0d1119 center/cover;border-radius:10px}
+/* A: big title first, then rows */
+.amb{position:absolute;inset:-60px 0 auto;height:760px;background:radial-gradient(90% 60% at 50% 30%,rgba(var(--c),.5),rgba(var(--c),.12) 60%,transparent);transition:opacity .5s;pointer-events:none}
+.hero{position:relative;margin:0 16px 26px;border-radius:20px;overflow:hidden;background:#090c13;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.09)}
+.hero .sq{border-radius:0;-webkit-mask-image:linear-gradient(#000 84%,transparent);mask-image:linear-gradient(#000 84%,transparent);animation:fade .5s}
+.hero .b{padding:2px 18px 18px;text-align:center}.hero h2{font-size:25px;line-height:1.14;font-weight:800;margin:2px 0 14px;text-wrap:balance}
+.btns{display:grid;grid-template-columns:1.5fr 1fr;gap:9px}.btns button{height:48px;border:0;border-radius:11px;font-size:16px;font-weight:800;background:#fff;color:#0a0d14}.btns button+button{background:rgba(255,255,255,.13);color:#fff}
+.row{display:flex;gap:10px;overflow-x:auto;padding:0 16px 26px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:16px}.row::-webkit-scrollbar{display:none}
+.row a{flex:none;width:112px;scroll-snap-align:start}.row .num{font-size:12px;margin-top:7px}.row .t{display:block;font-size:13px;font-weight:700;line-height:1.25}
+.top a{width:168px;display:grid;grid-template-columns:56px 112px;align-items:start}.top .big{font-size:128px;line-height:112px;font-weight:800;letter-spacing:-12px;color:#06080d;-webkit-text-stroke:3px #7f8da5;height:112px;direction:ltr;text-align:right;margin-left:-14px}.top .sq{position:relative}.top .x{grid-column:2}
+/* B: spotlight */
+.sp{position:relative;padding:4px 0 24px}.sp .gl{position:absolute;inset:0;background:radial-gradient(60% 46% at 50% 44%,rgba(var(--c),.42),transparent);transition:opacity .3s}
+.sp h3{position:relative}.car{position:relative;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:8px calc(50% - 72px) 12px}.car::-webkit-scrollbar{display:none}
+.car a{flex:none;width:144px;scroll-snap-align:center;position:relative}.car .sq{width:204px;margin:0 -30px;border-radius:16px;will-change:transform;box-shadow:0 14px 34px rgba(0,0,0,.65)}
+.cap{position:relative;text-align:center;padding:0 22px;min-height:84px}.cap b{display:block;font-size:18px;line-height:1.2;font-weight:800;text-wrap:balance}
+/* C: projection hall */
+.hall{padding:0 0 30px;background:linear-gradient(#050609,#0b0908 70%,#070504)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 16px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}.chips button{flex:none;border:0;border-radius:99px;padding:10px 15px;font-size:14px;font-weight:700;background:#1a1512;color:#cdbba4}.chips .on{background:#f0873a;color:#1d0d03}
+.scr{position:relative;width:318px;height:318px;margin:6px auto 0;display:block;padding:0;border:0;background:#000;border-radius:6px;box-shadow:0 0 0 7px #0d0b0a,0 0 0 8px #2b211a,0 0 90px 14px rgba(var(--c),.45)}
+.scr span{position:absolute;inset:0;background:center/cover;border-radius:6px;transition:opacity .7s}
+.beam{position:absolute;left:50%;top:318px;width:334px;height:250px;transform:translateX(-50%);clip-path:polygon(0 0,100% 0,58% 100%,42% 100%);background:linear-gradient(to top,rgba(255,220,170,.34),rgba(var(--c),.1) 70%,transparent);pointer-events:none}
+.hc{position:relative;text-align:center;padding:24px 24px 0;height:148px}.hc b{display:block;font-size:20px;font-weight:800;line-height:1.18;text-wrap:balance;text-shadow:0 2px 8px #000}.hc b.lg{font-size:16px}
+.gate{position:relative}.gate::before,.gate::after{content:"";position:absolute;z-index:2;pointer-events:none}
+.gate::before{inset:0;background:linear-gradient(to left,rgba(5,4,3,.82),transparent 32%,transparent 68%,rgba(5,4,3,.82))}
+.gate::after{top:-5px;bottom:-5px;left:calc(50% - 56px);width:112px;border:3px solid #ffb25e;border-radius:9px;box-shadow:0 0 30px rgba(255,170,80,.55)}
+.film{overflow:hidden;direction:ltr;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;background:#1b110a}
+.tr{display:flex;width:max-content;will-change:transform;background-color:#1b110a;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='20'%3E%3Crect x='4.5' y='5' width='9' height='10.5' rx='2.4' fill='%23040303' stroke='%235a3a22' stroke-width='.8'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='20'%3E%3Crect x='4.5' y='4.5' width='9' height='10.5' rx='2.4' fill='%23040303' stroke='%235a3a22' stroke-width='.8'/%3E%3C/svg%3E");background-repeat:repeat-x;background-position:0 0,0 100%}
+.tr a{flex:none;width:108px;padding:21px 4px}.tr .sq{border-radius:5px;box-shadow:0 0 0 1px #4a3020}
+.hint{text-align:center;font-size:13px;color:#8d7c69;margin:14px 0 0}
+/* opening: lights out, the name glows, the lesson appears */
+.intro{position:absolute;inset:0;height:100vh;z-index:9;background:#020305;display:flex;align-items:center;justify-content:center;animation:out .45s 1.15s forwards;pointer-events:none}.intro img{width:270px;animation:title 1.5s both}
+@keyframes title{0%{opacity:0;transform:scale(.86)}35%{opacity:1}100%{opacity:1;transform:scale(1.12)}}@keyframes out{to{opacity:0;visibility:hidden}}@keyframes fade{from{opacity:0}}
+.note{font-size:12.5px;line-height:1.5;color:#77849a;text-align:center;padding:18px 24px 0;margin:0}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}}
+</style></head><body><div class="ph" id="ph">
+<div class="mock"><button data-v="a">א. המסך הראשי</button><button data-v="b">ב. הזרקור</button><button data-v="c">ג. אולם ההקרנה</button></div>
+<div class="v" id="a"><div class="amb"></div><div class="hero" id="hero"></div><div id="rows"></div></div>
+<div class="v" id="b"></div>
+<div class="v hall" id="c"><div class="chips" id="chips"></div><div style="position:relative"><button class="scr" id="scr" aria-label="כניסה לשיעור"><span></span><span style="opacity:0"></span></button><div class="beam"></div><div class="hc" id="hc"></div><div class="gate"><div class="film" id="film"></div></div></div><p class="hint">החלק את הפילם. לחץ על המסך כדי להיכנס לשיעור</p></div>
+<p class="note">הדמיה בלבד. תמונות שיעורים 2 ו-3 אמיתיות, השאר זמניות.</p></div>
+<script>
+const C=["206,165,126", "98,86,81", "110,77,46", "25,168,184", "193,160,105", "96,125,147", "107,144,178", "43,30,18", "47,16,25", "5,21,26", "47,53,57", "48,70,87"];
+const R=[['ביטחון וערך עצמי 💪',[['מבוא ללמידה- חובה',2],['שיעור 2 - המפתח לחיים של ביטחון , חופש ויציבות',0],['שיעור 18 חלק א׳ - "פריים" איך להפסיק להרגיש שאנשים שולטים בך אחד ולתמיד?',8],['שיעור 20 - הכוח של דיבור פנימי בהתמודדות עם בושה ובניית הביטחון העצמי שלך',7],['שיעור 35 - איך לבנות ביטחון אמיתי שאינו תלוי בדבר',4],['שיעור 36 - תנועה , מובמנט , ריקוד והקשר שלהם ליצירת חופש וביטחון',6]]],
+['יצירת מציאות 🎯',[['שיעור 1- אנרגיה זכרית ונקבית - חכמה ובינה -  ויצירת מציאות',3],['שיעור 3 - הרצון שלך, הביטוי שלך והתשוקה שלך',1],['שיעור 6 - איך להשתמש ברצון שעולה בך כ-מצפן',5],['שיעור 13 - תורת הקוטביות ואלכימיה מחשבתית - הקונספט שישחרר אותך לחופשי לתמיד',9],['שיעור 41 - הכוח של הוקרת תודה (משנה חיים)',10]]],
+['מיניות ושליטה ביצרים 🔥',[['שיעור 23 - איך לתעל דחפים, יצרים ורגעי חרמנות לכוח משנה חיים',5],['שיעור 2 - המפתח לחיים של ביטחון , חופש ויציבות',0],['שיעור 27 - הדרך האמיתית להיגמל מפורנו ואוננות אחת ולתמיד',8],['שיעור 9 - שמירת זרע ואנרגיית החיים',6],['מבוא ללמידה- חובה',2]]],
+['רוחניות ותודעה 🔮',[['שיעור 11 - אור וכלי - קונספט משנה חיים שלקוח מתורת הקבלה',3],['שיעור 21 - מה זה רוחניות? (על: המקור , הנשמה והאגו )',10],['שיעור 5 - תורת המראות-העולם הוא השתקפות (אמת מרחיבת תודעה+דיבור על הדתות בעולם)',4],['שיעור 22 - הפיתרון לסיטואציות מפחידות ואי וודאות',9],['שיעור 2 - המפתח לחיים של ביטחון , חופש ויציבות',0]]]];
+const $=i=>document.getElementById(i),E=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sp=s=>{const m=s.match(/^(שיעור\s*\d+(?:\s*\(.*?\))?(?:\s*חלק\s*\S+)?)\s*[-–]?\s*(.+)$/);return m?[m[1],m[2]]:['',s]};
+const im=k=>`background-image:url(${k}.jpg)`,N=s=>{const[n,t]=sp(s);return (n?`<span class="num">${E(n)}</span>`:'')+`<span class="t">${E(t)}</span>`};
+const rnd=n=>Math.floor(Math.random()*n),u=new URLSearchParams(location.search),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// A
+const ALL=[...new Map(R.flatMap(r=>r[1]).map(l=>[l[0],l])).values()];let hi=u.has('i')?+u.get('i'):rnd(ALL.length);
+function hero(){const[s,k]=ALL[hi%ALL.length],[n,t]=sp(s);$('a').style.setProperty('--c',C[k]);$('hero').innerHTML=`<span class="sq" style="${im(k)}"></span><div class="b"><span class="num">${E(n)}</span><h2>${E(t)}</h2><div class="btns"><button>▶ כניסה לשיעור</button><button id="nx">תפתיע אותי</button></div></div>`;$('nx').onclick=()=>{hi+=1+rnd(ALL.length-1);hero()}}
+hero();
+const rot=l=>{const k=rnd(l.length);return[...l.slice(k),...l.slice(0,k)]};
+$('rows').innerHTML=`<h3>הכי נצפים בכספת</h3><div class="row top">${[R[0][1][1],R[2][1][0],R[3][1][0],R[1][1][1],R[0][1][4]].map(([s,k],i)=>`<a href="#"><span class="big">${i+1}</span><span class="sq" style="${im(k)}"></span><span class="x">${N(s)}</span></a>`).join('')}</div>`+R.map(([c,l])=>`<h3>${c}</h3><div class="row">${rot(l).map(([s,k])=>`<a href="#"><span class="sq" style="${im(k)}"></span>${N(s)}</a>`).join('')}</div>`).join('');
+// B
+$('b').innerHTML=R.map(([c,l],i)=>`<section class="sp"><div class="gl"></div><h3>${c}</h3><div class="car">${l.map(([s,k])=>`<a href="#"><span class="sq" style="${im(k)}"></span></a>`).join('')}</div><div class="cap"></div></section>`).join('');
+function wireB(){document.querySelectorAll('.sp').forEach((s,i)=>{if(s._w)return;s._w=1;const car=s.querySelector('.car'),L=[...car.children],cap=s.querySelector('.cap');let cur=-1,q=0;
+ const draw=()=>{q=0;const r=car.getBoundingClientRect(),m=r.left+r.width/2;let b=0,bd=1e9;L.forEach((a,j)=>{const x=a.getBoundingClientRect(),d=(x.left+x.width/2-m)/144,t=Math.min(1,Math.abs(d));a.firstElementChild.style.transform=`scale(${1-.3*t})`;a.firstElementChild.style.opacity=1-.5*t;a.style.zIndex=10-Math.round(Math.abs(d)*2);if(Math.abs(d)<bd){bd=Math.abs(d);b=j}});if(b!==cur){cur=b;const[t,k]=R[i][1][b],[n,nm]=sp(t);s.style.setProperty('--c',C[k]);cap.innerHTML=`<span class="num">${E(n)}</span><b>${E(nm)}</b>`}};
+ car.addEventListener('scroll',()=>{if(!q)q=requestAnimationFrame(draw)},{passive:true});L.forEach((a,j)=>a.onclick=e=>{e.preventDefault();if(j!==cur)a.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})});
+ const st=u.has('i')?1+i%3:rnd(L.length);car.scrollLeft=-(st*144);draw()})}
+// C: one film runs through the gate; the frame inside it lights the big screen
+let stop=()=>{},front=0;
+function show([s,k]){const[n,t]=sp(s),L=$('scr').children;front^=1;L[front].style.cssText=im(k)+';opacity:1';L[front^1].style.opacity=0;$('c').style.setProperty('--c',C[k]);$('hc').innerHTML=`<span class="num">${E(n)}</span><b class="${t.length>62?'lg':''}">${E(t)}</b>`}
+function hall(ci){stop();document.querySelectorAll('#chips button').forEach((b,i)=>b.classList.toggle('on',i===ci));
+ const l=R[ci][1],f=$('film'),P=108,W=l.length*P,D=W/8*1000,w=f.offsetWidth;const one=l.map(([s,k])=>`<a href="#" draggable="false" aria-label="${E(s)}"><span class="sq" style="${im(k)}"></span></a>`).join('');
+ f.innerHTML=`<div class="tr">${one.repeat(Math.ceil(w/W)+1)}</div>`;const tr=f.firstChild,a=tr.animate([{transform:'translate3d(0,0,0)'},{transform:`translate3d(${-W}px,0,0)`}],{duration:D,iterations:Infinity});
+ const wrap=t=>((t%D)+D)%D,off=()=>wrap(a.currentTime)/D*W,at=j=>wrap((j*P+P/2-w/2)/W*D);a.currentTime=at(u.has('i')?1:rnd(l.length));a.pause();let hold=false,vis=true,cur=-1,raf=0;
+ const sync=()=>!hold&&vis&&!still?a.play():a.pause(),chk=()=>{const j=Math.floor((((off()+w/2)%W)+W)%W/P);if(j!==cur){cur=j;show(l[j])}};chk();
+ const io=new IntersectionObserver(e=>{vis=e[0].isIntersecting;sync()});io.observe(f);const iv=setInterval(()=>{if(vis)chk()},400);
+ const move=dx=>{a.currentTime=wrap(a.currentTime-dx/W*D);chk()};let x=0,v=0,lt=0,sum=0;
+ const glide=j=>{cancelAnimationFrame(raf);hold=true;sync();let d=at(j)-wrap(a.currentTime);if(d>D/2)d-=D;if(d<-D/2)d+=D;const s=a.currentTime,t0=performance.now();const g=n=>{const p=Math.min(1,(n-t0)/450),e=1-Math.pow(1-p,3);a.currentTime=wrap(s+d*e);chk();if(p<1)raf=requestAnimationFrame(g);else setTimeout(()=>{hold=false;sync()},2500)};raf=requestAnimationFrame(g)};
+ f.onpointerdown=e=>{cancelAnimationFrame(raf);hold=true;sum=v=0;x=e.clientX;lt=e.timeStamp;sync()};
+ f.onpointermove=e=>{if(!hold||!e.buttons)return;const dx=e.clientX-x,dt=Math.max(1,e.timeStamp-lt);if(!dx)return;x=e.clientX;lt=e.timeStamp;sum+=Math.abs(dx);if(sum>6)try{f.setPointerCapture(e.pointerId)}catch(_){}v=.7*dx/dt+.3*v;move(dx)};
+ f.onpointerup=f.onpointercancel=e=>{if(!hold)return;if(sum<=6){const r=f.getBoundingClientRect();glide(Math.floor((((off()+e.clientX-r.left)%W)+W)%W/P));return}let p=performance.now();if(e.timeStamp-lt>90)v=0;const g=n=>{const dt=Math.min(40,n-p);p=n;move(v*dt);v*=Math.exp(-dt/320);if(Math.abs(v)>.06)raf=requestAnimationFrame(g);else glide(cur)};raf=requestAnimationFrame(g)};
+ stop=()=>{cancelAnimationFrame(raf);clearInterval(iv);io.disconnect();a.cancel()};window.__f={a,cur:()=>cur,off}}
+$('chips').innerHTML=R.map(r=>`<button>${r[0]}</button>`).join('');[...$('chips').children].forEach((b,i)=>b.onclick=()=>hall(i));
+document.addEventListener('click',e=>{if(e.target.closest('a'))e.preventDefault()});
+function go(v){stop();stop=()=>{};['a','b','c'].forEach(k=>$(k).classList.toggle('on',k===v));document.querySelectorAll('.mock button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));scrollTo(0,0);if(v==='b')wireB();if(v==='c')hall(0);if(!u.has('i')&&!still){document.querySelector('.intro')?.remove();$('ph').insertAdjacentHTML('beforeend','<div class="intro"><img src="title.webp" alt=""></div>')}}
+document.querySelectorAll('.mock button').forEach(b=>b.onclick=()=>go(b.dataset.v));go(u.get('v')||'a');
+</script></body></html>
