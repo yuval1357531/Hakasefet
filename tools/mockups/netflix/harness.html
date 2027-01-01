@@ -1,0 +1,28 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/css/theme.css"><link rel="stylesheet" href="/css/dashboard.css"><link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet"></head>
+<body class="calm-shell" data-active-section="vault"><main class="app-main" data-active-section="vault"><div class="content-area" id="C"></div></main>
+<script type="module">
+// Runs the real portal screen on sample data (no login): for checking only.
+const src = await (await fetch('films.html')).text();
+const pick = (a, b) => src.slice(src.indexOf(a) + a.length, src.indexOf(b, src.indexOf(a)));
+const T = new Function('return {' + pick('const T={', '};') + '}')();
+const S = new Function('return [' + pick('const S=[', '];\n') + ']')();
+const [{ vaultStore: V }, { commentsStore: CO }, { progressStore: P }, { contentStore: CT }, { auth }, M] = await Promise.all(['data/vaultStore', 'data/commentsStore', 'data/progressStore', 'data/contentStore', 'auth', 'pages/vaultSection'].map((x) => import('/js/' + x + '.js')));
+const IMG = { 2: 1, 3: 1, 4: 1, 6: 1, 22: 1 };
+const L = Object.keys(T).map((o) => ({ id: 'l' + o, title: T[o], order: +o, isActive: true, description: '', embedUrl: '', thumbUrl: IMG[o] ? '/tools/mockups/netflix/L' + o + '.jpg' : '', unlockStreak: null }));
+if (new URLSearchParams(location.search).has('lock')) Object.assign(L.find((l) => l.id === 'l17'), { locked: true, unlockStreak: 9, daysLeft: 4, ready: false });
+V.lessons.getAll = V.lessons.getActive = async () => L;
+V.lessons.getTop = async () => [1, 3, 2, 4, 22, 17, 34, 54, 6, 5].map((o) => 'l' + o);
+V.highlights.getAll = V.highlights.getActive = async () => [];
+V.topics.getAll = async () => S.map((s, i) => ({ id: 't' + i, name: s[0], linkedLessonIds: s[1].map((o) => 'l' + o) }));
+V.groups.getAll = async () => [{ id: 'g', name: 'מדיטציות ובונוסים', linkedLessonIds: ['l58', 'l59'], featuredLessonId: null }];
+CO.getApprovedAll = async () => []; window.DONE = [{ lessonId: 'l49', isCompleted: true }]; P.getForUser = async () => window.DONE;
+CT.sections.getById = async () => ({ title: 'פורטל תוכן הכספת', description: '', isActive: true });
+auth.isEditMode = () => false; auth.isAdmin = () => window.ADMIN;
+window.ADMIN = !new URLSearchParams(location.search).has('student');
+localStorage.setItem('vaultNetflixView', new URLSearchParams(location.search).has('off') ? '0' : '1');
+window.mount = () => M.mountVaultHome(document.getElementById('C'), { id: 'vault', label: 'x', description: '' }, { id: 'u1' });
+await window.mount();
+if (new URLSearchParams(location.search).has('shot')) document.querySelector('.vault-controls').scrollIntoView();
+window.READY = 1;
+</script></body></html>

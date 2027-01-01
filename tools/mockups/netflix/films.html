@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>תצוגת נטפליקס של הכספת: הפילם הוא המסך (הדמיה בלבד)</title>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#020305;color:#f3f0ea;font-family:'Assistant',sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+.ph{max-width:390px;margin:0 auto;min-height:100vh;background:#07080c;position:relative;overflow:hidden;padding-bottom:40px}
+.mock{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 16px 14px;position:relative;z-index:5}
+.mock button{border:1px dashed #435066;border-radius:9px;padding:8px 2px;font-size:13.5px;font-weight:700;color:#98a5b8}.mock .on{border:1px solid #ffd98a;color:#ffd98a}
+.v{display:none}.v.on{display:block}
+h3{font-size:18px;font-weight:800;margin:0;padding:0 16px;position:relative}h3 small{font-size:13px;font-weight:600;color:#9a927f;margin-right:6px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 14px;scrollbar-width:none;position:relative;z-index:2}.chips::-webkit-scrollbar,.row::-webkit-scrollbar{display:none}
+.chips button{flex:none;border-radius:99px;min-height:42px;padding:0 15px;font-size:14.5px;font-weight:700;background:rgba(255,240,215,.08);color:#d9ccb4;transition:background .25s,color .25s}.chips .on{background:#f3d9a8;color:#1d1408}
+/* light from the lesson's own picture */
+.hall{position:relative}.amb{position:absolute;inset:-30px 0 -20px;pointer-events:none}.amb i{position:absolute;inset:0;opacity:0;transition:opacity .9s}.amb i.on{opacity:1}
+/* film stock */
+.stock{--p:18px;--h:20px;background:#1b110a;position:relative;overflow:hidden;direction:ltr}
+.tr{position:absolute;top:0;bottom:0;left:0;display:flex;will-change:transform;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='20'%3E%3Crect x='4.5' y='5' width='9' height='10.5' rx='2.4' fill='%23040303' stroke='%235a3a22' stroke-width='.8'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='20'%3E%3Crect x='4.5' y='4.5' width='9' height='10.5' rx='2.4' fill='%23040303' stroke='%235a3a22' stroke-width='.8'/%3E%3C/svg%3E");background-repeat:repeat-x;background-position:0 0,0 100%}
+.fr{flex:none;padding:21px 4px;height:100%}
+.sq{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1;border-radius:5px;background:#0b0c11 center/cover;position:relative;overflow:hidden}
+.plate{background:radial-gradient(80% 70% at 50% 42%,rgba(var(--k),.3),transparent),linear-gradient(#14151b,#090a0e);box-shadow:inset 0 0 0 1px rgba(var(--k),.25);container-type:inline-size}
+.plate b{font-size:46cqw;font-weight:800;line-height:1;color:rgb(var(--k));text-shadow:0 0 12cqw rgba(var(--k),.7)}.plate b.w{font-size:24cqw}
+.proj{position:relative;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.side::after{content:"";position:absolute;inset:0;background:linear-gradient(to right,rgba(5,4,3,.9),rgba(5,4,3,.35) 30%,rgba(5,4,3,.35) 70%,rgba(5,4,3,.9))}
+.lens{position:absolute;z-index:2;overflow:hidden;border-radius:12px;background:#1b110a;box-shadow:0 0 0 2.5px #ffc27a,0 0 34px rgba(255,180,95,.35),0 16px 40px rgba(0,0,0,.7)}
+.num{display:block;font-size:13.5px;font-weight:700;color:#ffcf7d}.why{color:#cfc4b0;font-weight:600}
+.ttl{display:block;font-weight:800;font-size:20px;line-height:1.18;text-wrap:balance}.ttl.lg{font-size:16.5px;line-height:1.22}
+.swap{animation:sw .45s both}@keyframes sw{from{opacity:0;transform:translateY(5px)}}
+/* 1: the film is the screen */
+.fm .proj{height:187px;display:flex;align-items:flex-end}.fm .tr{background-size:17px 20px}.fm .side{width:100%;height:119px}.fm .side .fr{width:85px}
+.fm .lens{width:153px;height:187px;left:44px;top:0}.fm .lens .fr{width:153px;padding:21px 4px}.fm .lens .sq{border-radius:7px}
+.fm .cap{position:relative;text-align:right;padding:9px 16px 0;min-height:68px}
+/* the topic sits in the free corner: right of the lens, above the strip, level with the lens top */
+.fm .top{position:absolute;right:16px;left:211px;top:0;height:68px;z-index:3;display:flex;flex-direction:column;justify-content:center}
+.fm .top h3{padding:0;font-size:19px;line-height:1.16}
+.fm .top button{text-align:right;height:34px;font-size:18px;font-weight:800;color:#f3f0ea;opacity:.38;transition:opacity .3s,text-shadow .3s;white-space:nowrap}.fm .top button[aria-pressed=true]{opacity:1;text-shadow:0 0 18px rgba(255,200,120,.65)}.fm .ttl{font-size:17px;line-height:1.2;text-wrap:pretty}.fm .ttl.lg{font-size:15.5px;line-height:1.25}.fm .ttl.xl{font-size:14.5px}
+.fm .lens .rank{left:10px;bottom:13px;font-size:64px}.fm .side .rank{left:6px;bottom:9px;font-size:32px}.top5 .lens{box-shadow:0 0 0 3px #ffd596,0 0 44px rgba(255,190,105,.5),0 16px 40px rgba(0,0,0,.7)!important}
+.fm{padding-bottom:26px;position:relative}.fm h3{padding-bottom:10px}.tr{will-change:auto}.live .tr{will-change:transform}
+/* only the film in front of you is lit */
+.fm .lens{transition:box-shadow .6s}.fm:not(.live) .lens{box-shadow:0 0 0 2px #6d543a,0 12px 30px rgba(0,0,0,.6)}.fm .amb{transition:opacity .8s}.fm:not(.live) .amb{opacity:.25}
+/* the five */
+.five{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding:12px 16px 26px;scroll-snap-type:x proximity;scroll-padding:16px}.five::-webkit-scrollbar{display:none}
+.five button{flex:none;width:150px;text-align:right;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:flex-start}.five .sq{border-radius:12px;box-shadow:0 0 0 1px rgba(255,214,150,.28),0 10px 24px rgba(0,0,0,.5)}
+.five .num{margin-top:9px;font-size:12.5px}.five b.t{font-size:14.5px;line-height:1.25;font-weight:700}.five .y{font-size:12.5px;line-height:1.3;color:#a99f8c;margin-top:4px}
+.ten{margin:4px 0 26px;padding:20px 0 14px;background:linear-gradient(rgba(255,205,130,.09),rgba(255,205,130,.02));border-block:1px solid rgba(255,205,130,.16);position:relative}
+.seen{margin-top:16px;height:46px;border-radius:11px;background:#fff;color:#0c0b0a;font-weight:800;font-size:16px;width:100%}
+/* 2: small screen, its frame on the film, light between them */
+#b .stage{position:relative;display:grid;grid-template-columns:164px 1fr;gap:16px;padding:4px 16px 0;height:170px}
+#b .scr{width:164px;height:164px;border-radius:8px;background:#000;position:relative;overflow:hidden;box-shadow:0 0 0 4px #0c0a09,0 0 0 5px #3a2c20,0 0 44px rgba(255,190,110,.16)}
+#b .scr .sq{position:absolute;inset:0;width:100%;height:100%;border-radius:8px;opacity:0;transition:opacity .6s}#b .scr .sq.on{opacity:1}
+#b .txt{display:flex;flex-direction:column;justify-content:space-between;height:164px;min-width:0}#b .ttl{font-size:18px}#b .ttl.lg{font-size:14.5px;line-height:1.2}
+.go{height:42px;border-radius:11px;background:#fff;color:#0c0b0a;font-weight:800;font-size:15.5px;width:100%}
+#b .beam{height:34px;width:172px;margin-right:12px;position:relative;clip-path:polygon(0 0,100% 0,73% 100%,27% 100%);background:linear-gradient(to top,rgba(255,222,170,.5),rgba(255,222,170,.1))}
+#b .side{width:100%;height:114px}#b .side .fr{width:80px;padding:20px 3px}#b .tr{background-size:20px 20px}
+#b .side::after{background:linear-gradient(to left,transparent 138px,rgba(5,4,3,.45) 139px,rgba(5,4,3,.88)),linear-gradient(to left,rgba(5,4,3,.6) 56px,transparent 57px)}
+#b .gate{position:absolute;right:56px;top:-4px;width:84px;height:122px;border:2.5px solid #ffc27a;border-radius:10px;box-shadow:0 0 26px rgba(255,180,95,.4);pointer-events:none}
+.rank{position:absolute;z-index:3;font-weight:800;line-height:.8;letter-spacing:-.06em;color:#fff;text-shadow:0 3px 14px #000,0 0 3px #000;pointer-events:none}
+#b .rank{left:9px;bottom:13px;font-size:74px}
+/* the weekly ten */
+.row{display:flex;overflow-x:auto;scrollbar-width:none;padding:12px 16px 8px;scroll-snap-type:x proximity;scroll-padding:16px;gap:14px;position:relative}
+.tp{flex:none;scroll-snap-align:start;text-align:right;display:grid;grid-template-columns:auto 118px;align-items:end;align-content:start}
+.tp .n{font-size:124px;font-weight:800;line-height:.74;letter-spacing:-.07em;padding-bottom:3px;margin:0 9px 0 -22px;color:#15161c;-webkit-text-stroke:2.5px #a8895a;paint-order:stroke fill;direction:ltr}
+.tp .sq{width:118px;border-radius:9px;box-shadow:-3px 0 16px rgba(0,0,0,.6);z-index:1}.tp .c{grid-column:2;padding-top:7px}.tp .c b{display:block;font-size:13.5px;line-height:1.25;font-weight:700}.tp .num{font-size:12.5px}
+.sp{height:26px}
+/* entering: the frame itself grows into the lesson */
+.door{position:absolute;z-index:20;overflow:hidden;background:#07080c;border-radius:10px;transition:all .55s cubic-bezier(.16,1,.3,1)}.door .sq{border-radius:0}.door p{margin:0;padding:18px 20px;opacity:0;transition:opacity .4s .3s}.door.in p{opacity:1}.door small{display:block;margin-top:14px;color:#9a927f;font-size:14px}
+.note{font-size:12.5px;line-height:1.5;color:#7d8798;text-align:center;padding:26px 24px 0;margin:0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body><div class="ph" id="ph">
+<div id="films" style="padding-top:18px"></div>
+<p class="note">הדמיה בלבד. החמישייה כאן היא של תלמיד לדוגמה.</p></div>
+<script>
+const T={11:"שיעור 10 - על שמירות הברית  , צ׳אקרות ואיך  שמירת זרע קשורה ליצירת המציאות שלך (ברוח היהדות)",12:"שיעור 11 - אור וכלי - קונספט משנה חיים שלקוח מתורת הקבלה",16:"שיעור 14 - ריפוי בטראנס + סשן ריפוי בהנחיית עמרי גמשי",27:"שיעור 23 - איך לתעל דחפים, יצרים ורגעי חרמנות לכוח משנה חיים",32:"שיעור 27 - הדרך האמיתית להיגמל מפורנו ואוננות אחת ולתמיד",33:"שיעור 28 - היכולת לחוש אנרגייה(טינג וסונג) והקשר שלה למדיטציה  + תרגול בסיום",43:"שיעור 38 - על פסיכדלים ומשני תודעה (פטריות,ירוק, DMT)",44:"שיעור 39 - איך לתקשר עם היקום בצורה פרקטית (שיעור שצריך להרגיש...לא להבין)",48:"שיעור 43 - איפוס והתמודדות במצבי קיצון",58:"מדיטציה - פחד VS אמונה",59:"מדיטציה - חיה ביעד שלך",0:"תרגול פרקטי - פריקת סטרס מתח ואנרגיה שלילית ( רוטינה 12 דק׳)",1:"מבוא ללמידה- חובה",2:"שיעור 1- אנרגיה זכרית ונקבית - חכמה ובינה -  ויצירת מציאות",3:"שיעור 2 - המפתח לחיים של ביטחון , חופש ויציבות",4:"שיעור 3 - הרצון שלך, הביטוי שלך והתשוקה שלך",5:"שיעור 4 -איך ליצור נוכחות גברית בלתי מעורערת",6:"שיעור 5 - תורת המראות-העולם הוא השתקפות (אמת מרחיבת תודעה+דיבור על הדתות בעולם)",7:"שיעור 6 - איך להשתמש ברצון שעולה בך כ-מצפן",8:"שיעור 7 - תדרים אנרגיות והשפעתם על המציאות - חלק א'",9:"שיעור 8 -תדרים אנרגיות והשפעתם על המציאות - חלק ב׳",10:"שיעור 9 - שמירת זרע ואנרגיית החיים",13:"שיעור 12 - שמחת חיים פנימית ואותנטיות - איך להגיע אליהן באמת!",14:"שיעור 13 - תורת הקוטביות ואלכימיה מחשבתית - הקונספט שישחרר אותך לחופשי לתמיד",17:"שיעור 15 - איך להדליק משיכה אצל בחורה כמו מתג (פרקטיקות מדוייקות בשיעור )",18:"שיעור 16 - כל מה שאתה צריך לדעת על פגישה אחד על אחד עם בחורה",19:"שיעור 17 - מהבית קפה ועד הבית שלך  - איך להתחיל להכיר בנות מאפס בלי אפליקציות - \"פיקאפ\"",20:"שיעור 18 חלק א׳ - \"פריים\" איך להפסיק להרגיש שאנשים שולטים בך אחד ולתמיד?",21:"שיעור 18 חלק ב׳ - איך להיות עם פריים חזק? ולהוביל את המסגרת הרגשית בדינמיקה (דוגמאות , פרקטיקות ואסטרטגיות בשיעור)",22:"שיעור 19(מיוחד) - על בלוטת האצטרובל - the pineal gland  - נוזל משיח ,מדינת הותיקן , תרבויות ותדרים",24:"שיעור 20 - הכוח של דיבור פנימי בהתמודדות עם בושה ובניית הביטחון העצמי שלך",25:"שיעור 21 - מה זה רוחניות? (על: המקור , הנשמה והאגו )",26:"שיעור 22 - הפיתרון לסיטואציות מפחידות ואי וודאות",28:"שיעור 24 - הסבר מעמיק על מפת הצ'אקרות + טיפים לעבודה עם אנרגייה והרגשה שלה",29:"שיעור 25 - איך להתמודד עם חרדה, סטרס וחוסר שליטה מחשבתית שמערערת - מהישרדות לחופש ויציבות פנימית",31:"שיעור 26 - מהו הסוד לאושר? בהנחיית אייל כץ",34:"שיעור 29 - מה זה מלטי אורגזמה ? מיתוסים , שאלות ובסיס אמיתי וההבדל בין זה לשליטה בשפיכה",35:"שיעור 30 - שיח על נשימה , יציבה , פריקת סטרס ו-ויסות מערכת העצבים",36:"שיעור 31 - מתחושה בפנים למציאות בחוץ (על הקשר בין עולם הרוח לחומר, בין תת המודע למודע ,בין התחושה למציאות)",37:"שיעור 32 - תרגול פריקת סטרס ונשימות (22 דק')",38:"שיעור 33 איך לרפא ולשחרר באמת פחד אשמה ובושה שיושבים עליך?(29 דק') סופר פרקטי",39:"שיעור 34 - תן לי \"קצת\" יותר מ-30 דק' וכל בחורה תשתגע כשהיא לידך - חצי שני של השיעור מלא בפרקטיקות , משפטים ואסטרטגיות",40:"שיעור 35 - איך לבנות ביטחון אמיתי שאינו תלוי בדבר",41:"שיעור 36 - תנועה , מובמנט , ריקוד והקשר שלהם ליצירת חופש וביטחון",42:"שיעור 37 - איך לבנות ערך עצמי? ומה ההבדל בין זה לבין ביטחון עצמי",45:"שיעור 40 - שפת גוף , ידיים והשפעה - בהנחיית היליי תמם",46:"שיעור 41 - הכוח של הוקרת תודה (משנה חיים)",47:"שיעור 42 - איך להפסיק לפספס את הבחורות שאתה רוצה אחת ולתמיד",49:"שיעור 44 - איך להפסיק לסבול ממחשבות",54:"שיעור 49 - פרוטוקול ריפוי עצמי בטראנס - דיבור בגבוה"};
+const IMG={2:'157,125,82',3:'206,164,125',4:'196,120,50',6:'150,110,72',22:'60,130,175'},TOP=[3,4,22,2,6,34,54,0,17,45];
+// [portal topic, its lessons, plate colour]
+const S=[['נשים ומשיכה 💃',[1,2,17,18,19,21,39,45,47],'230,110,130'],['מיניות ושליטה ביצרים 🔥',[1,3,10,11,27,32,34],'235,125,75'],['נוכחות, תקשורת ופריים 🦁',[1,2,3,5,20,21,24,40,45,48],'225,165,80'],['ביטחון וערך עצמי 💪',[1,3,20,24,38,40,41,42],'235,180,90'],['התמודדות עם חרדה וסטרס 🌀',[0,1,3,26,29,35,37,48,49,58,59],'110,190,215'],['ריפוי רגשי וטראומות ❤️‍🩹',[1,3,16,24,38,48],'225,120,125'],['אושר ושמחה ☀️',[1,3,13,31,40,41,46],'245,195,95'],['יצירת מציאות 🎯',[1,2,3,4,7,8,9,14,36,44,46,59],'130,170,245'],["אנרגיה וצ'אקרות ⚡",[1,3,8,9,10,11,22,28,33],'120,215,190'],['רוחניות ותודעה 🔮',[1,3,6,11,12,14,22,25,26,36,43,44],'165,135,235']];
+const E=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),u=new URLSearchParams(location.search),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sp=s=>{const m=s.match(/^(שיעור\s*\d+(?:\s*\(.*?\))?(?:\s*חלק\s*\S+)?)\s*[-–]?\s*(.+)$/);return m?[m[1],m[2]]:['',s]};
+const sq=(o,k)=>{if(IMG[o])return `<span class="sq" style="background-image:url(L${o}.jpg)"></span>`;const n=(T[o].match(/^שיעור\s*(\d+)/)||[])[1];return `<span class="sq plate" style="--k:${k}"><b class="${n?'':'w'}">${n||T[o].split(' ')[0]}</b></span>`};
+const why=()=>'';
+const cap=(o,w)=>{const[n,t]=sp(T[o]);return `<div class="swap"><span class="num">${E(n)}${w?`<span class="why">${n?' · ':''}${w}</span>`:''}</span><span class="ttl ${t.length>105?'lg xl':t.length>56?'lg':''}">${E(t)}</span></div>`};
+function enter(el,o,k){const p=document.getElementById('ph').getBoundingClientRect(),r=el.getBoundingClientRect(),d=document.createElement('div'),[n,t]=sp(T[o]);d.className='door';d.innerHTML=sq(o,k)+`<p><span class="num">${E(n)}</span><span class="ttl">${E(t)}</span>${V==='b'?'<button class="seen">סימון: צפיתי בשיעור</button>':''}<small>כאן ייפתח השיעור. לחץ כדי לחזור.</small></p>`;const at=(l,tp,w,h)=>{d.style.left=l+'px';d.style.top=tp+'px';d.style.width=w+'px';d.style.height=h+'px'};const s=[r.left-p.left,r.top-p.top,r.width,r.width];at(...s);document.getElementById('ph').append(d);d.offsetWidth;d.classList.add('in');at(0,scrollY,p.width,innerHeight);d.onclick=e=>{if(e.target.closest('.seen')){seen.add(o);five()}d.classList.remove('in');at(...s);setTimeout(()=>d.remove(),still?0:480)}}
+// One film. It rests on a frame, then moves on by exactly one -- the way a projector pulls film.
+function reel(root,P,cx,lensP){const q=s=>root.querySelector(s),box=q('.proj'),side=q('.side'),lens=q('.lens'),trs=[...box.querySelectorAll('.tr')],K=4;let L=[],col='',si=0,pos=0,cur=-1,raf=0,timer=0,vis=true,drag=false,amb=0;
+ const mod=(a,n)=>((a%n)+n)%n,put=(tr,p,c)=>tr.style.transform=`translate3d(${c-p/2-(L.length+K-pos)*p}px,0,0)`;
+ const draw=()=>{pos=mod(pos,L.length);put(trs[0],P,cx);if(lens)put(trs[1],lensP,lensP/2);const i=mod(Math.round(pos),L.length);if(i!==cur){cur=i;focus(i)}};
+ const focus=i=>{const o=L[i],c=IMG[o]||col;q('.cap').innerHTML=cap(o,why(si,o,i));const a=root.querySelectorAll('.amb i');amb^=1;a[amb].style.background=`radial-gradient(62% 46% at 31% 42%,rgba(${c},.34),transparent)`;a[amb].className='on';a[amb^1].className='';
+  if(q('.scr')){const s=root.querySelectorAll('.scr>.sq'),n=document.createElement('div');n.innerHTML=sq(o,col);const e=n.firstChild;q('.scr').insertBefore(e,q('.rank'));e.offsetWidth;e.classList.add('on');s.forEach((x,j)=>{if(j<s.length-1)x.remove();else setTimeout(()=>x.remove(),650)});q('.rank').textContent=si===-1?i+1:''}};
+ const glide=(to,ms,then)=>{cancelAnimationFrame(raf);const s=pos,t0=performance.now();if(still)ms=1;const f=n=>{const p=Math.min(1,(n-t0)/ms),e=then==='auto'?(p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2):1-Math.pow(1-p,4);pos=s+(to-s)*e;const d=pos;draw();if(p<1){pos=d;raf=requestAnimationFrame(f)}else rest(then==='auto'?4200:7000)};raf=requestAnimationFrame(f)};
+ const rest=ms=>{clearTimeout(timer);if(vis&&!still&&!drag&&root.classList.contains('live'))timer=setTimeout(()=>glide(Math.round(pos)-1,1300,'auto'),ms)};
+ new IntersectionObserver(e=>{vis=e[0].isIntersecting;vis?rest(3200):clearTimeout(timer)}).observe(box);
+ const load=(s,k,l)=>{cancelAnimationFrame(raf);si=s;col=k;L=[l[0],...l.slice(1).reverse()];cur=-1;pos=0;const ids=[];for(let i=L.length+K;i>=-K;i--)ids.push(L[mod(i,L.length)]);trs.forEach(t=>t.innerHTML=ids.map((o,j)=>{const r=s===-9?`<span class="rank">${mod(L.length+K-j,L.length)+1}</span>`:'';return `<div class="fr">${sq(o,k).replace(/<\/span>$/,r+'</span>')}</div>`}).join(''));draw();rest(4200)};
+ let x=0,x0=0,y0=0,v=0,lt=0,id=null;
+ box.onpointerdown=e=>{cancelAnimationFrame(raf);clearTimeout(timer);drag=true;x=x0=e.clientX;y0=e.clientY;v=0;lt=e.timeStamp;id=e.pointerId};
+ box.onpointermove=e=>{if(!drag)return;const dx=e.clientX-x,dt=Math.max(1,e.timeStamp-lt);if(Math.abs(e.clientX-x0)>6)try{box.setPointerCapture(id)}catch(_){}x=e.clientX;lt=e.timeStamp;v=.7*dx/dt+.3*v;pos+=dx/(lens?150:P);draw()};
+ const up=e=>{if(!drag)return;drag=false;if(e.type==='pointerup'&&Math.abs(e.clientX-x0)<7&&Math.abs(e.clientY-y0)<7){const r=side.getBoundingClientRect(),c=r.left+(cx),half=(lens?lensP:P)/2,d=c-e.clientX;if(Math.abs(d)<half){glide(Math.round(pos),200);enter(lens||q('.scr'),L[cur],col)}else glide(Math.round(pos)+Math.sign(d)*Math.max(1,Math.round((Math.abs(d)-(lens?half-P/2:0))/P)),650);return}
+  if(e.timeStamp-lt>90)v=0;glide(Math.round(pos+Math.max(-4,Math.min(4,v*260/(lens?150:P)))),750)};box.onpointerup=box.onpointercancel=up;
+ root.querySelectorAll('.scr,.go').forEach(b=>b.onclick=()=>enter(q('.scr'),L[cur],col));
+ return {load,rest,draw,state:()=>({pos,cur,o:L[cur]}),stop:()=>{clearTimeout(timer);cancelAnimationFrame(raf)}}}
+const $=i=>document.getElementById(i),V='a';
+const MANY=new Set([1,3]); // lessons that sit in almost every topic: never open a film
+const mix=(l,rnd=Math.random)=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[l[i],l[j]]=[l[j],l[i]]}return l};
+const order=l=>{const a=mix(l.filter(o=>!MANY.has(o))),m=l.filter(o=>MANY.has(o));m.forEach(o=>a.splice(2+Math.floor(Math.random()*(a.length-2)),0,o));return a};
+// Top five: seed = this student + this week, out of what they haven't watched. Same five all week, new ones on Sunday, nothing stored.
+const week=()=>Math.floor((Date.now()/864e5+4)/7),hash=s=>[...s].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619),2166136261);
+const seeded=s=>()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const SEEN=new Set([49,35,26,17]),top5=(user,w)=>mix([...new Set(S.flatMap(s=>s[1]))].filter(o=>!MANY.has(o)&&!SEEN.has(o)),seeded(hash(user+':'+w))).slice(0,5);
+const FIVE=[TOP.slice(0,5),top5('demo',week())]; // everyone's most watched this week | this student's own five
+const ALL=[['',FIVE[0],'255,205,130',-1],...S.map((s,i)=>[s[0],order(s[1]),s[2],i])];
+$('films').innerHTML=ALL.map(s=>`<section class="fm ${s[3]<0?'top5':''}"><div class="hall"><div class="amb"><i></i><i></i></div><div class="proj"><div class="stock side"><div class="tr"></div></div><div class="lens stock"><div class="tr"></div></div></div><div class="top">${s[3]<0?'<button aria-pressed="true">טופ 5 של כולם</button><button aria-pressed="false">טופ 5 בשבילך</button>':`<h3>${s[0]}</h3>`}</div><div class="cap"></div></div></section>`).join('');
+const F=[...document.querySelectorAll('.fm')],R=F.map((f,i)=>{const x=reel(f,85,120.5,153);x.load(ALL[i][3],ALL[i][2],ALL[i][1]);return x});[...F[0].querySelectorAll('.top button')].forEach((b,i,a)=>b.onclick=()=>{a.forEach(x=>x.setAttribute('aria-pressed',x===b));R[0].load(-1,ALL[0][2],FIVE[i]);if(!still)F[0].querySelector('.proj').animate([{opacity:.25},{opacity:1}],{duration:420,easing:'ease-out'})});window.__R=R;window.__top5=top5;window.__w=week();
+let live=-1,tk=0;const pick=()=>{tk=0;let b=-1,bd=1e9;F.forEach((f,i)=>{const r=f.querySelector('.proj').getBoundingClientRect(),d=Math.abs(r.top+r.height/2-innerHeight*.5);if(r.bottom>0&&r.top<innerHeight&&d<bd){bd=d;b=i}});if(scrollY<40)b=0;if(b!==live){if(live>-1)F[live].classList.remove('live');live=b;if(b>-1){F[b].classList.add('live');R[b].rest(2600)}}};
+addEventListener('scroll',()=>{if(!tk)tk=requestAnimationFrame(pick)},{passive:true});pick();
+</script></body></html>

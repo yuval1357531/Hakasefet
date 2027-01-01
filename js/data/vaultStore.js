@@ -247,6 +247,12 @@ const lessonsApi = {
   async getActive() {
     return (await this.getAll()).filter((l) => l.isActive);
   },
+  // "טופ 8 של כולם": lesson ids only, most watched first, one fixed list per
+  // fortnight (see supabase-vault-top.sql); empty when unavailable.
+  async getTop() {
+    const { data, error } = await supabase.rpc('hk_vault_top');
+    return error || !data ? [] : data;
+  },
   async getById(id) {
     const { data, error } = await supabase.from('vault_lessons').select('*').eq('id', id).maybeSingle();
     if (error || !data) return null;

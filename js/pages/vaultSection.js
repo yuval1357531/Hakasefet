@@ -24,6 +24,7 @@
 // through the network -- those aren't the "reload feeling" this exists to
 // avoid, and were left exactly as they worked before.
 
+import { vaultFilmsHTML, mountVaultFilms, weeklyPicks, shuffled } from '../vaultFilms.js';
 import { vaultStore } from '../data/vaultStore.js';
 import { commentsStore } from '../data/commentsStore.js';
 import { progressStore } from '../data/progressStore.js';
@@ -71,6 +72,9 @@ import {
 
 const STATUS_LABELS = { pending: 'ממתין', approved: 'מאושר', hidden: 'מוסתר' };
 const STATUS_BADGE = { pending: '', approved: 'badge-active', hidden: 'badge-blocked' };
+
+// Random order / focused frame of the Netflix films (see vaultFilms.js).
+const filmState = { order: {}, pos: {}, tab: '', returnTo: null };
 
 // Splits "שיעור 18 חלק א׳ - שם" into its number and its name for display
 // only -- the saved title never changes. Titles without a number stay whole.
@@ -157,10 +161,15 @@ export async function mountVaultHome(container, section, session) {
   let approvedComments = [];
   let topics = [];
   let groups = [];
+  // Lesson ids only, most watched first -- for the Netflix view.
+  let topIds = [];
+  // Order and focus of the films: kept across repaints and on the way back
+  // from a lesson; any other entry to the portal gets a fresh random order.
+  if (!filmState.returnTo) Object.assign(filmState, { order: {}, pos: {}, tab: '' });
 
   async function loadData() {
     const editMode = auth.isEditMode();
-    const [sr, ls, up, ac, hl, tp, gr, lk] = await Promise.all([
+    const [sr, ls, up, ac, hl, tp, gr, lk, tw] = await Promise.all([
       contentStore.sections.getById(section.id),
       editMode ? vaultStore.lessons.getAll() : vaultStore.lessons.getActive(),
       progressStore.getForUser(session.id),
@@ -169,9 +178,11 @@ export async function mountVaultHome(container, section, session) {
       vaultStore.topics.getAll(),
       vaultStore.groups.getAll(),
       editMode ? [] : fetchLockedLessons('vault'),
+      editMode ? [] : vaultStore.lessons.getTop(),
     ]);
     topics = tp;
     groups = gr;
+    topIds = tw;
     sectionRecord = sr;
     lessons = mergeLockedLessons(ls, lk);
     userProgress = up;
@@ -237,47 +248,46 @@ export async function mountVaultHome(container, section, session) {
         </a>`;
     }
 
-    // Netflix view (master-only for now): one straight film strip per
-    // topic, square cards, swipe sideways. No motion, lazy images.
-    function netflixCardHTML(lesson) {
-      const title = escapeHtml(lesson.title);
-      if (lesson.locked) {
-        return `
-          <button type="button" class="vault-nf-card is-locked" data-locked-lesson="${escapeAttr(lesson.id)}">
-            <span class="vault-nf-img">${lesson.thumbUrl ? `<img src="${escapeAttr(lesson.thumbUrl)}" alt="" loading="lazy" decoding="async">` : ''}<span class="vault-nf-lock" aria-hidden="true">❄</span></span>
-            <span class="vault-nf-title">${title}</span>
-          </button>`;
-      }
-      const done = completedIds.has(lesson.id);
-      return `
-        <a class="vault-nf-card ${done ? 'is-done' : ''}" href="#/${section.id}/lesson/${lesson.id}">
-          <span class="vault-nf-img">${lesson.thumbUrl ? `<img src="${escapeAttr(lesson.thumbUrl)}" alt="" loading="lazy" decoding="async">` : ''}${done ? '<span class="vault-nf-done" aria-label="נצפה">✓</span>' : ''}</span>
-          <span class="vault-nf-title">${title}</span>
-        </a>`;
-    }
-    function netflixRowsHTML(rowLessons) {
-      const ids = new Set(rowLessons.map((l) => l.id));
-      const used = new Set();
-      const rows = [];
-      (topics || []).forEach((t) => {
-        const list = (t.linkedLessonIds || []).filter((id) => ids.has(id));
-        // keep the portal's own lesson order inside each strip
-        const ordered = rowLessons.filter((l) => list.includes(l.id));
-        if (!ordered.length) return;
-        ordered.forEach((l) => used.add(l.id));
-        rows.push({ name: t.name, lessons: ordered });
-      });
-      const rest = rowLessons.filter((l) => !used.has(l.id));
-      if (rest.length) rows.push({ name: rows.length ? 'שיעורים נוספים' : 'שיעורים', lessons: rest });
-      return rows
-        .map(
-          (r) => `
-        <section class="vault-nf-row">
-          <h3 class="vault-nf-cat">${escapeHtml(r.name)}</h3>
-          <div class="vault-nf-strip"><div class="vault-nf-track">${r.lessons.map(netflixCardHTML).join('')}</div></div>
-        </section>`
-        )
-        .join('');
+    // Netflix view: everyone's top eight / this student's five, then a film per
+    // topic. Always built from every lesson -- choosing by topic is what the
+    // regular view's filter is for.
+    function netflixFilms() {
+      const main = (organizeLessonsByGroup(lessons, groups).find((b) => !b.group) || { lessons: [] }).lessons;
+      const inTopics = (id) => topics.filter((t) => (t.linkedLessonIds || []).includes(id)).length;
+      // a lesson that sits in most topics never opens a film, or they would all look the same
+      const everywhere = new Set(main.filter((l) => topics.length > 3 && inTopics(l.id) > topics.length / 2).map((l) => l.id));
+      const isIntro = (l) => /^\s*מבוא/.test(l.title || '');
+      const ordered = (key, list) => {
+        const have = (filmState.order[key] || []).map((id) => list.find((l) => l.id === id)).filter(Boolean);
+        const fresh = list.filter((l) => !have.includes(l));
+        const all = have.length ? [...have, ...fresh] : shuffled(list);
+        const out = [...all.filter((l) => !everywhere.has(l.id))];
+        const common = all.filter((l) => everywhere.has(l.id));
+        common.forEach((l, i) => out.splice(have.length ? all.indexOf(l) : Math.min(out.length, 2 + i * 3), 0, l));
+        filmState.order[key] = out.map((l) => l.id);
+        return out;
+      };
+      const films = topics
+        .map((t) => {
+          const list = main.filter((l) => (t.linkedLessonIds || []).includes(l.id));
+          return { key: `topic-${t.id}`, name: t.name, lessons: list };
+        })
+        .concat({ key: 'rest', name: topics.length ? 'שיעורים נוספים' : 'שיעורים', lessons: main.filter((l) => !topics.some((t) => (t.linkedLessonIds || []).includes(l.id))) })
+        .filter((f) => f.lessons.length)
+        .map((f) => ({ ...f, lessons: ordered(f.key, f.lessons) }));
+      const tabs = [
+        {
+          key: 'everyone',
+          name: 'טופ 8 של כולם',
+          lessons: topIds.map((id) => lessons.find((l) => l.id === id)).filter((l) => l && !isIntro(l)).slice(0, 8),
+        },
+        {
+          key: 'mine',
+          name: 'טופ 5 בשבילך',
+          lessons: weeklyPicks(session.id, main.filter((l) => !l.locked && !isIntro(l) && !everywhere.has(l.id)), completedIds),
+        },
+      ].filter((t) => t.lessons.length);
+      return tabs.length ? [{ key: 'top5', tabs }, ...films] : films;
     }
 
     function lessonRowManageHTML(lesson, group = null) {
@@ -327,20 +337,21 @@ export async function mountVaultHome(container, section, session) {
     // management list untouched, per the "לא ליצור ממשק מסורבל" scope --
     // group ASSIGNMENT happens in its own small accordion below, not by
     // reorganizing this list.
-    const studentBuckets = !editMode ? organizeLessonsByGroup(visibleLessons, groups) : [];
-    const netflixOn = !editMode && auth.isAdmin() && localStorage.getItem('vaultNetflixView') === '1';
-    const groupedLessonListHTML = studentBuckets
-      .filter((b) => !b.group)
-      .map((b) =>
-        netflixOn
-          ? `<div class="vault-nf">${netflixRowsHTML(b.lessons)}</div>`
-          : `<div class="lesson-tabs-scroll"><div class="lesson-tabs">${b.lessons.map(lessonTabHTML).join('')}</div></div>`
-      )
-      .join('');
-    // Master-only switch between the regular list and the Netflix strips.
+    const netflixOn = !editMode && localStorage.getItem('vaultNetflixView') === '1';
+    const studentBuckets = !editMode ? organizeLessonsByGroup(netflixOn ? lessons : visibleLessons, groups) : [];
+    const films = netflixOn ? netflixFilms() : [];
+    const groupedLessonListHTML = netflixOn
+      ? vaultFilmsHTML(films) +
+        // the films reuse the regular frozen-lesson buttons (window / melting) through these
+        lessons.filter((l) => l.locked).map((l) => `<button type="button" hidden data-locked-lesson="${escapeAttr(l.id)}"></button>`).join('')
+      : studentBuckets
+          .filter((b) => !b.group)
+          .map((b) => `<div class="lesson-tabs-scroll"><div class="lesson-tabs">${b.lessons.map(lessonTabHTML).join('')}</div></div>`)
+          .join('');
+    // Switch between the regular list (the default) and the Netflix films.
     // Sits beside the bonus folder button, same height. Remembered per device.
     const netflixToggleHTML =
-      !editMode && auth.isAdmin()
+      !editMode
         ? `<div class="vault-nf-switch">
             <span>נטפליקס</span>
             <button type="button" class="vault-nf-help" id="vaultNetflixHelp" aria-label="הסבר">?</button>
@@ -389,7 +400,7 @@ export async function mountVaultHome(container, section, session) {
     const empty =
       lessons.length === 0
         ? '<div class="placeholder-badge">התוכן יתווסף בהמשך</div>'
-        : !editMode && visibleLessons.length === 0
+        : !editMode && !netflixOn && visibleLessons.length === 0
           ? '<div class="placeholder-badge">אין שיעורים בנושאים שנבחרו</div>'
           : '';
     const tickerMarkup = tickerHTML(buildTickerItems({ highlights, comments: approvedComments, completedIds, editMode }));
@@ -424,7 +435,7 @@ export async function mountVaultHome(container, section, session) {
 
     // "מערכת סינון שיעורים" -- student-facing only, sits right below the
     // top ticker and above the lesson list (see the template below).
-    const topicsFilterMarkup = !editMode
+    const topicsFilterMarkup = !editMode && !netflixOn
       ? topicsFilterHTML(topics, { filterOn: topicsFilterOn, selectedTopicIds })
       : '';
     // Master-only topic management -- create/edit/delete topics and
@@ -530,6 +541,16 @@ export async function mountVaultHome(container, section, session) {
       </div>
       ${highlightsModalHTML}`;
 
+    const filmsEl = container.querySelector('.vault-films');
+    if (filmsEl) {
+      mountVaultFilms(filmsEl, {
+        films,
+        state: filmState,
+        split: splitLessonTitle,
+        hrefFor: (lesson) => `#/${section.id}/lesson/${lesson.id}`,
+        onLocked: (lesson) => [...container.querySelectorAll('button[hidden][data-locked-lesson]')].find((b) => b.dataset.lockedLesson === lesson.id)?.click(),
+      });
+    }
     const showNetflixTip = () => {
       const tip = container.querySelector('#vaultNetflixTip');
       if (!tip) return;
