@@ -310,6 +310,9 @@ async function init(session) {
     // Lesson view: freezes the shell's decorative animations (see
     // body.lesson-view in dashboard.css); cleared on any other route.
     document.body.classList.toggle('lesson-view', window.location.hash.split('/').includes('lesson'));
+    // Everywhere except the personal page the shell's looping decoration is
+    // frozen too (body.calm-shell), so long scrolling never heats the phone.
+    document.body.classList.toggle('calm-shell', !['', 'me'].includes(window.location.hash.replace(/^#\/?/, '').split('/')[0]));
     setActive(activeIdFromHash(window.location.hash));
     if (activeIdFromHash(window.location.hash) === 'personalGuidance') markPgNewSeen();
     if (isMobile()) closeSidebar();

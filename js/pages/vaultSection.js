@@ -72,6 +72,13 @@ import {
 const STATUS_LABELS = { pending: 'ממתין', approved: 'מאושר', hidden: 'מוסתר' };
 const STATUS_BADGE = { pending: '', approved: 'badge-active', hidden: 'badge-blocked' };
 
+// Splits "שיעור 18 חלק א׳ - שם" into its number and its name for display
+// only -- the saved title never changes. Titles without a number stay whole.
+function splitLessonTitle(title) {
+  const m = String(title || '').match(/^\s*(שיעור\s*\d+(?:\s*\([^)]*\))?(?:\s*חלק\s*\S+)?)\s*[-–]?\s*(.+)$/);
+  return m ? { num: m[1], name: m[2] } : { num: '', name: String(title || '') };
+}
+
 function escapeHtml(value) {
   return String(value || '')
     .replace(/&/g, '&amp;')
@@ -215,14 +222,17 @@ export async function mountVaultHome(container, section, session) {
     function lessonTabHTML(lesson) {
       if (lesson.locked) return lockedTabHTML(lesson);
       const done = completedIds.has(lesson.id);
-      const titleHTML = escapeHtml(lesson.title);
+      const { num, name } = splitLessonTitle(lesson.title);
       // "שרוול נמוג": the lesson image melts into the button's right edge
       // (RTL start); the watched marker sits on the left where the arrow
       // used to be. Rows without an image are the same clean button.
       return `
         <a class="lesson-tab vault-tab ${done ? 'is-done' : ''}${lesson.justMelted ? ' is-just-melted' : ''}${lesson.thumbUrl ? ' has-sleeve' : ''}" href="#/${section.id}/lesson/${lesson.id}">
           ${lesson.thumbUrl ? `<img class="vault-tab-sleeve" src="${escapeAttr(lesson.thumbUrl)}" alt="" loading="lazy" decoding="async">` : ''}
-          <span class="lesson-tab-title">${titleHTML}</span>
+          <span class="vault-tab-text${name.length > 62 ? ' is-long' : ''}">
+            ${num ? `<span class="vault-tab-num">${escapeHtml(num)}</span>` : ''}
+            <span class="lesson-tab-title">${escapeHtml(name)}</span>
+          </span>
           <span class="vault-tab-watch" aria-label="${done ? 'נצפה' : 'לא נצפה'}">${done ? '✓' : ''}</span>
         </a>`;
     }
@@ -327,14 +337,16 @@ export async function mountVaultHome(container, section, session) {
           : `<div class="lesson-tabs-scroll"><div class="lesson-tabs">${b.lessons.map(lessonTabHTML).join('')}</div></div>`
       )
       .join('');
-    // Master-only switch between the regular list and the Netflix strips,
-    // styled like the master/student mode toggle. Remembered per device.
+    // Master-only switch between the regular list and the Netflix strips.
+    // Sits beside the bonus folder button, same height. Remembered per device.
     const netflixToggleHTML =
       !editMode && auth.isAdmin()
-        ? `<button type="button" class="mode-toggle-btn vault-nf-toggle ${netflixOn ? 'is-edit' : 'is-user'}" id="vaultNetflixToggle">
-            <span class="mode-toggle-icon">${netflixOn ? '🎞' : '☰'}</span>
-            <span>${netflixOn ? 'תצוגת נטפליקס · לחץ לתצוגה רגילה' : 'תצוגה רגילה · לחץ לתצוגת נטפליקס'}</span>
-          </button>`
+        ? `<div class="vault-nf-switch">
+            <span>נטפליקס</span>
+            <button type="button" class="vault-nf-help" id="vaultNetflixHelp" aria-label="הסבר">?</button>
+            <button type="button" class="vault-nf-sw" id="vaultNetflixToggle" role="switch" aria-checked="${netflixOn}" aria-label="תצוגת נטפליקס"><i></i></button>
+            <span class="vault-nf-tip" id="vaultNetflixTip" role="status">החלק ימינה ושמאלה, לחץ על שיעור כדי להיכנס</span>
+          </div>`
         : '';
     // "בונוס מומלץ" -- the one bonus the master starred, at the top of the
     // portal; then each bonus folder as a "לחץ עליי" button that opens it.
@@ -351,20 +363,28 @@ export async function mountVaultHome(container, section, session) {
           })
           .join('')
       : '';
-    const bonusFoldersHTML = studentBuckets
-      .filter((b) => b.group)
-      .map(({ group, lessons: bucketLessons }) => {
+    const bonusBuckets = studentBuckets.filter((b) => b.group);
+    const bonusButtonsHTML = bonusBuckets
+      .map(({ group }) => {
         const open = openBonusGroups.has(group.id);
         return `
-        <div class="vault-bonus-block">
           <button type="button" class="vault-bonus-toggle ${open ? 'is-open' : ''}" data-bonus-group="${escapeAttr(group.id)}" aria-expanded="${open}">
-            <span>${escapeHtml(group.name)} <span class="topics-filter-hint">(לחץ עליי)</span></span>
+            <span>${escapeHtml(group.name)} <span class="topics-filter-hint">לחץ עליי</span></span>
             <span class="vault-bonus-chevron" aria-hidden="true">▾</span>
-          </button>
-          ${open ? `<div class="lesson-tabs-scroll"><div class="lesson-tabs">${bucketLessons.map(lessonTabHTML).join('')}</div></div>` : ''}
-        </div>`;
+          </button>`;
       })
       .join('');
+    // One row: the bonus folder on the right, the Netflix switch on the left;
+    // an opened folder's lessons appear under the whole row.
+    const bonusFoldersHTML =
+      bonusButtonsHTML || netflixToggleHTML
+        ? `
+        <div class="vault-controls">${bonusButtonsHTML}${netflixToggleHTML}</div>
+        ${bonusBuckets
+          .filter(({ group }) => openBonusGroups.has(group.id))
+          .map(({ lessons: l }) => `<div class="lesson-tabs-scroll vault-bonus-open"><div class="lesson-tabs">${l.map(lessonTabHTML).join('')}</div></div>`)
+          .join('')}`
+        : '';
 
     const empty =
       lessons.length === 0
@@ -498,7 +518,6 @@ export async function mountVaultHome(container, section, session) {
         ${highlightsTriggerHTML}
         ${topicsManagerBlockHTML}
         ${groupsManagerBlockHTML}
-        ${netflixToggleHTML}
         ${featuredBonusHTML}
         ${bonusFoldersHTML}
         ${topicsFilterMarkup}
@@ -511,9 +530,23 @@ export async function mountVaultHome(container, section, session) {
       </div>
       ${highlightsModalHTML}`;
 
-    container.querySelector('#vaultNetflixToggle')?.addEventListener('click', () => {
+    const showNetflixTip = () => {
+      const tip = container.querySelector('#vaultNetflixTip');
+      if (!tip) return;
+      tip.classList.add('is-shown');
+      setTimeout(() => tip.classList.remove('is-shown'), 4500);
+    };
+    container.querySelector('#vaultNetflixHelp')?.addEventListener('click', showNetflixTip);
+    container.querySelector('#vaultNetflixToggle')?.addEventListener('click', (e) => {
       localStorage.setItem('vaultNetflixView', netflixOn ? '0' : '1');
-      paint();
+      // let the knob finish sliding before the list is redrawn
+      e.currentTarget.setAttribute('aria-checked', String(!netflixOn));
+      e.currentTarget.disabled = true;
+      setTimeout(() => {
+        if (!container.contains(e.target)) return;
+        paint();
+        if (!netflixOn) showNetflixTip();
+      }, 260);
     });
     wireTicker(container);
     wireAccordions(container, { state: openAccordions, rerender: paint });
@@ -856,6 +889,7 @@ export async function mountVaultLesson(container, section, lesson, session) {
               <button type="button" class="btn-gold" id="lessonThumbUpload">${freshLesson.thumbUrl ? 'החלפת תמונה' : 'העלאת תמונה'}</button>
               ${freshLesson.thumbUrl ? '<button type="button" class="btn-ghost danger" id="lessonThumbClear">הסרת תמונה</button>' : ''}
             </div>
+            <p class="lesson-thumb-empty">הכי טוב תמונה ריבועית. תמונה אחרת תישמר שלמה, עם רקע מטושטש בצדדים.</p>
             <p class="lesson-thumb-status" id="lessonThumbStatus"></p>
           </div>`,
           { isOpen: openAccordions.has('lesson-thumb-manage') }

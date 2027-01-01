@@ -168,16 +168,32 @@ async function reorder(table, id, direction) {
 // (images only, 1MB cap, master-only write via storage RLS) so every
 // student loads them straight from the CDN with no signed-URL round trip.
 async function shrinkToWebp(file, size = 480) {
-  // Centre-cropped square (the one format both the list sleeve and the
-  // Netflix cards use), then WebP -- or JPEG on phones whose browser can't
-  // encode WebP (iOS Safari silently returns a huge PNG otherwise).
+  // Always a square (the one format every view uses) and NEVER cropped: a
+  // picture that isn't square is kept whole, over a blurred, darkened copy of
+  // itself. WebP -- or JPEG on phones whose browser can't encode WebP (iOS
+  // Safari silently returns a huge PNG otherwise).
   const bmp = await createImageBitmap(file);
-  const side = Math.min(bmp.width, bmp.height);
-  const out = Math.min(size, side);
+  const long = Math.max(bmp.width, bmp.height);
+  const out = Math.min(size, long);
   const c = document.createElement('canvas');
   c.width = out;
   c.height = out;
-  c.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, out, out);
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  if (bmp.width !== bmp.height) {
+    // tiny copy stretched up = a blur that works in every browser
+    const side = Math.min(bmp.width, bmp.height);
+    const tiny = document.createElement('canvas');
+    tiny.width = 12;
+    tiny.height = 12;
+    tiny.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 12, 12);
+    ctx.drawImage(tiny, 0, 0, out, out);
+    ctx.fillStyle = 'rgba(5, 8, 15, 0.45)';
+    ctx.fillRect(0, 0, out, out);
+  }
+  const w = (bmp.width / long) * out;
+  const h = (bmp.height / long) * out;
+  ctx.drawImage(bmp, (out - w) / 2, (out - h) / 2, w, h);
   bmp.close && bmp.close();
   const enc = (type, q) => new Promise((res) => c.toBlob(res, type, q));
   let blob = await enc('image/webp', 0.78);
