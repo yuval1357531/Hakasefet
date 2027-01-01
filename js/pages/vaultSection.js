@@ -216,12 +216,58 @@ export async function mountVaultHome(container, section, session) {
       if (lesson.locked) return lockedTabHTML(lesson);
       const done = completedIds.has(lesson.id);
       const titleHTML = escapeHtml(lesson.title);
+      // "שרוול נמוג": the lesson image melts into the button's right edge
+      // (RTL start); the watched marker sits on the left where the arrow
+      // used to be. Rows without an image are the same clean button.
       return `
-        <a class="lesson-tab ${done ? 'is-done' : ''}${lesson.justMelted ? ' is-just-melted' : ''}${lesson.thumbUrl ? ' has-thumb' : ''}" href="#/${section.id}/lesson/${lesson.id}">
-          <span class="lesson-tab-check">${done ? '✓' : ''}</span>
-          ${lesson.thumbUrl ? `<img class="lesson-tab-thumb" src="${escapeAttr(lesson.thumbUrl)}" alt="" loading="lazy" decoding="async">` : ''}
+        <a class="lesson-tab vault-tab ${done ? 'is-done' : ''}${lesson.justMelted ? ' is-just-melted' : ''}${lesson.thumbUrl ? ' has-sleeve' : ''}" href="#/${section.id}/lesson/${lesson.id}">
+          ${lesson.thumbUrl ? `<img class="vault-tab-sleeve" src="${escapeAttr(lesson.thumbUrl)}" alt="" loading="lazy" decoding="async">` : ''}
           <span class="lesson-tab-title">${titleHTML}</span>
+          <span class="vault-tab-watch" aria-label="${done ? 'נצפה' : 'לא נצפה'}">${done ? '✓' : ''}</span>
         </a>`;
+    }
+
+    // Netflix view (master-only for now): one straight film strip per
+    // topic, square cards, swipe sideways. No motion, lazy images.
+    function netflixCardHTML(lesson) {
+      const title = escapeHtml(lesson.title);
+      if (lesson.locked) {
+        return `
+          <button type="button" class="vault-nf-card is-locked" data-locked-lesson="${escapeAttr(lesson.id)}">
+            <span class="vault-nf-img">${lesson.thumbUrl ? `<img src="${escapeAttr(lesson.thumbUrl)}" alt="" loading="lazy" decoding="async">` : ''}<span class="vault-nf-lock" aria-hidden="true">❄</span></span>
+            <span class="vault-nf-title">${title}</span>
+          </button>`;
+      }
+      const done = completedIds.has(lesson.id);
+      return `
+        <a class="vault-nf-card ${done ? 'is-done' : ''}" href="#/${section.id}/lesson/${lesson.id}">
+          <span class="vault-nf-img">${lesson.thumbUrl ? `<img src="${escapeAttr(lesson.thumbUrl)}" alt="" loading="lazy" decoding="async">` : ''}${done ? '<span class="vault-nf-done" aria-label="נצפה">✓</span>' : ''}</span>
+          <span class="vault-nf-title">${title}</span>
+        </a>`;
+    }
+    function netflixRowsHTML(rowLessons) {
+      const ids = new Set(rowLessons.map((l) => l.id));
+      const used = new Set();
+      const rows = [];
+      (topics || []).forEach((t) => {
+        const list = (t.linkedLessonIds || []).filter((id) => ids.has(id));
+        // keep the portal's own lesson order inside each strip
+        const ordered = rowLessons.filter((l) => list.includes(l.id));
+        if (!ordered.length) return;
+        ordered.forEach((l) => used.add(l.id));
+        rows.push({ name: t.name, lessons: ordered });
+      });
+      const rest = rowLessons.filter((l) => !used.has(l.id));
+      if (rest.length) rows.push({ name: rows.length ? 'שיעורים נוספים' : 'שיעורים', lessons: rest });
+      return rows
+        .map(
+          (r) => `
+        <section class="vault-nf-row">
+          <h3 class="vault-nf-cat">${escapeHtml(r.name)}</h3>
+          <div class="vault-nf-strip"><div class="vault-nf-track">${r.lessons.map(netflixCardHTML).join('')}</div></div>
+        </section>`
+        )
+        .join('');
     }
 
     function lessonRowManageHTML(lesson, group = null) {
@@ -272,10 +318,24 @@ export async function mountVaultHome(container, section, session) {
     // group ASSIGNMENT happens in its own small accordion below, not by
     // reorganizing this list.
     const studentBuckets = !editMode ? organizeLessonsByGroup(visibleLessons, groups) : [];
+    const netflixOn = !editMode && auth.isAdmin() && localStorage.getItem('vaultNetflixView') === '1';
     const groupedLessonListHTML = studentBuckets
       .filter((b) => !b.group)
-      .map((b) => `<div class="lesson-tabs-scroll"><div class="lesson-tabs">${b.lessons.map(lessonTabHTML).join('')}</div></div>`)
+      .map((b) =>
+        netflixOn
+          ? `<div class="vault-nf">${netflixRowsHTML(b.lessons)}</div>`
+          : `<div class="lesson-tabs-scroll"><div class="lesson-tabs">${b.lessons.map(lessonTabHTML).join('')}</div></div>`
+      )
       .join('');
+    // Master-only switch between the regular list and the Netflix strips,
+    // styled like the master/student mode toggle. Remembered per device.
+    const netflixToggleHTML =
+      !editMode && auth.isAdmin()
+        ? `<button type="button" class="mode-toggle-btn vault-nf-toggle ${netflixOn ? 'is-edit' : 'is-user'}" id="vaultNetflixToggle">
+            <span class="mode-toggle-icon">${netflixOn ? '🎞' : '☰'}</span>
+            <span>${netflixOn ? 'תצוגת נטפליקס · לחץ לתצוגה רגילה' : 'תצוגה רגילה · לחץ לתצוגת נטפליקס'}</span>
+          </button>`
+        : '';
     // "בונוס מומלץ" -- the one bonus the master starred, at the top of the
     // portal; then each bonus folder as a "לחץ עליי" button that opens it.
     const featuredBonusHTML = !editMode
@@ -438,6 +498,7 @@ export async function mountVaultHome(container, section, session) {
         ${highlightsTriggerHTML}
         ${topicsManagerBlockHTML}
         ${groupsManagerBlockHTML}
+        ${netflixToggleHTML}
         ${featuredBonusHTML}
         ${bonusFoldersHTML}
         ${topicsFilterMarkup}
@@ -450,6 +511,10 @@ export async function mountVaultHome(container, section, session) {
       </div>
       ${highlightsModalHTML}`;
 
+    container.querySelector('#vaultNetflixToggle')?.addEventListener('click', () => {
+      localStorage.setItem('vaultNetflixView', netflixOn ? '0' : '1');
+      paint();
+    });
     wireTicker(container);
     wireAccordions(container, { state: openAccordions, rerender: paint });
 

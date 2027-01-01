@@ -167,15 +167,22 @@ async function reorder(table, id, direction) {
 // 30-60KB) before upload, stored in the PUBLIC 'lesson-thumbs' bucket
 // (images only, 1MB cap, master-only write via storage RLS) so every
 // student loads them straight from the CDN with no signed-URL round trip.
-async function shrinkToWebp(file, maxW = 480) {
+async function shrinkToWebp(file, size = 480) {
+  // Centre-cropped square (the one format both the list sleeve and the
+  // Netflix cards use), then WebP -- or JPEG on phones whose browser can't
+  // encode WebP (iOS Safari silently returns a huge PNG otherwise).
   const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, maxW / bmp.width);
+  const side = Math.min(bmp.width, bmp.height);
+  const out = Math.min(size, side);
   const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * scale);
-  c.height = Math.round(bmp.height * scale);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  c.width = out;
+  c.height = out;
+  c.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, out, out);
   bmp.close && bmp.close();
-  return await new Promise((res) => c.toBlob(res, 'image/webp', 0.78));
+  const enc = (type, q) => new Promise((res) => c.toBlob(res, type, q));
+  let blob = await enc('image/webp', 0.78);
+  if (!blob || blob.type !== 'image/webp') blob = await enc('image/jpeg', 0.8);
+  return blob;
 }
 
 function thumbPath(url) {
@@ -189,8 +196,9 @@ async function uploadLessonThumb(lessonId, file) {
   let blob;
   try { blob = await shrinkToWebp(file); } catch (e) { return { url: null, reason: 'invalid_type' }; }
   if (!blob) return { url: null, reason: 'invalid_type' };
-  const path = `${makeId(lessonId)}.webp`;
-  const { error } = await supabase.storage.from('lesson-thumbs').upload(path, blob, { contentType: 'image/webp', cacheControl: '31536000' });
+  const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+  const path = `${makeId(lessonId)}.${ext}`;
+  const { error } = await supabase.storage.from('lesson-thumbs').upload(path, blob, { contentType: blob.type, cacheControl: '31536000' });
   if (error) return { url: null, reason: 'upload_failed', message: error.message };
   const { data } = supabase.storage.from('lesson-thumbs').getPublicUrl(path);
   return { url: data?.publicUrl || null, reason: data?.publicUrl ? null : 'upload_failed' };

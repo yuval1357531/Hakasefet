@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>שרוול נמוג — הדמיה</title>
+<link rel="stylesheet" href="../../../css/theme.css"><link rel="stylesheet" href="../../../css/dashboard.css">
+<style>
+*{box-sizing:border-box}
+body{background:#050a14;color:#cfe3ff;margin:0;padding:24px 14px}
+h1{font-size:18px;text-align:center;margin:0 0 4px} .sub{text-align:center;opacity:.6;font-size:13px;margin-bottom:22px}
+h2{font-size:15px;color:#ffd98a;margin:26px 0 10px;text-align:center}
+.wrap{max-width:380px;margin:0 auto}
+.lesson-tabs{display:flex;flex-direction:column;gap:10px}
+.sl{position:relative;overflow:hidden;padding-right:92px}
+.sl.no-img{padding-right:14px}
+.sl::after{display:none}
+.sl .sleeve{position:absolute;top:0;bottom:0;right:0;width:104px;background-size:cover;background-position:center;
+  -webkit-mask-image:linear-gradient(to left,#000 38%,transparent);mask-image:linear-gradient(to left,#000 38%,transparent)}
+.sl .lesson-tab-title{position:relative;z-index:1}
+/* watched marker on the LEFT, where the arrow was */
+.sl .watch{margin-inline-start:auto;flex:none;width:20px;height:20px;border-radius:50%;border:1px solid rgba(99,171,255,.35);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--gold);position:relative;z-index:1}
+.sl.is-done .watch{border-color:rgba(255,210,110,.7);background:rgba(255,210,110,.12);box-shadow:0 0 8px rgba(255,200,90,.35)}
+/* netflix rows */
+.row{display:flex;gap:10px;overflow:hidden;padding-bottom:4px}
+.card{flex:none;text-align:right}
+.card .img{border-radius:10px;background-size:cover;background-position:center;border:1px solid var(--border-gold-soft);position:relative}
+.card .img i{position:absolute;bottom:6px;left:6px;width:16px;height:16px;border-radius:50%;background:rgba(255,210,110,.9);color:#1a1200;font-size:10px;font-style:normal;display:flex;align-items:center;justify-content:center}
+.card span{display:block;font-size:12px;margin-top:6px;color:var(--text-main);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sq .card{width:112px}.sq .img{aspect-ratio:1/1}
+.po .card{width:104px}.po .img{aspect-ratio:3/4}
+.cat{font-size:13px;margin:0 0 8px;color:#a9d4ff}
+.note{font-size:12px;opacity:.6;text-align:center;margin-top:6px}
+</style></head><body><div class="wrap">
+<h1>שרוול נמוג</h1><div class="sub">הדמיה בלבד · בלי החץ, סימן הצפייה עבר לשמאל</div>
+<div class="lesson-tabs">
+<a class="lesson-tab sl is-done"><span class="sleeve" style="background-image:url(real.webp)"></span><span class="lesson-tab-title">שיעור 2 - המפתח לחיים של ביטחון , חופש ויציבות</span><span class="watch">✓</span></a>
+<a class="lesson-tab sl"><span class="sleeve" style="background-image:url(a.jpg)"></span><span class="lesson-tab-title">שיעור 3 - דוגמה</span><span class="watch"></span></a>
+<a class="lesson-tab sl"><span class="sleeve" style="background-image:url(b.jpg)"></span><span class="lesson-tab-title">שיעור 4 - עוד דוגמה</span><span class="watch"></span></a>
+<a class="lesson-tab sl no-img"><span class="lesson-tab-title">שיעור 5 - בלי תמונה</span><span class="watch"></span></a>
+</div>
+
+<h2>נטפליקס · ריבוע 1:1</h2>
+<p class="cat">שם הקטגוריה</p>
+<div class="row sq">
+<div class="card"><div class="img" style="background-image:url(real.webp)"><i>✓</i></div><span>שיעור 2 - המפתח לחיים</span></div>
+<div class="card"><div class="img" style="background-image:url(a.jpg)"></div><span>שיעור 3 - דוגמה</span></div>
+<div class="card"><div class="img" style="background-image:url(b.jpg)"></div><span>שיעור 4 - עוד דוגמה</span></div>
+</div>
+
+<h2>נטפליקס · פוסטר 3:4</h2>
+<p class="cat">שם הקטגוריה</p>
+<div class="row po">
+<div class="card"><div class="img" style="background-image:url(real.webp)"><i>✓</i></div><span>שיעור 2 - המפתח לחיים</span></div>
+<div class="card"><div class="img" style="background-image:url(a.jpg)"></div><span>שיעור 3 - דוגמה</span></div>
+<div class="card"><div class="img" style="background-image:url(b.jpg)"></div><span>שיעור 4 - עוד דוגמה</span></div>
+</div>
+<p class="note">השרוול מציג את מרכז התמונה · בריבוע החיתוך כמעט זהה בשתי התצוגות</p>
+</div></body></html>

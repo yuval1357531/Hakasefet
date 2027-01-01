@@ -7057,3 +7057,82 @@ body[data-burn="7"] .spine-col .vert:nth-child(-n+7)::before, body[data-burn="7"
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Vault portal list: "שרוול נמוג" -- the lesson image melts into the
+   button's right (RTL start) edge; the watched marker replaces the arrow
+   on the left. Scoped to .vault-tab so other sections' lists are untouched. */
+.lesson-tab.vault-tab { position: relative; overflow: hidden; }
+.lesson-tab.vault-tab::after { display: none; }
+.lesson-tab.vault-tab.has-sleeve { padding-right: 92px; }
+.vault-tab-sleeve {
+  position: absolute; top: 0; bottom: 0; right: 0;
+  width: 104px; height: 100%;
+  object-fit: cover; object-position: center;
+  -webkit-mask-image: linear-gradient(to left, #000 38%, transparent);
+  mask-image: linear-gradient(to left, #000 38%, transparent);
+  pointer-events: none;
+}
+.vault-tab .lesson-tab-title { position: relative; z-index: 1; }
+.vault-tab-watch {
+  margin-inline-start: auto; flex: none; position: relative; z-index: 1;
+  width: 20px; height: 20px; border-radius: 50%;
+  border: 1px solid rgba(99, 171, 255, 0.35);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: var(--gold);
+}
+.vault-tab.is-done .vault-tab-watch {
+  border-color: rgba(255, 210, 110, 0.7);
+  background: rgba(255, 210, 110, 0.12);
+  box-shadow: 0 0 8px rgba(255, 200, 90, 0.35);
+}
+
+/* Netflix view (master-only switch): one straight film strip per topic,
+   square cards, native sideways swipe, no animation. */
+.vault-nf-toggle { width: auto; margin: 0 0 14px; }
+.vault-nf { display: flex; flex-direction: column; gap: 18px; }
+.vault-nf-cat { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--text-main); }
+.vault-nf-strip {
+  position: relative;
+  padding: 14px 0;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle, rgba(5,10,20,1) 2.6px, transparent 3.2px) 0 4px / 16px 10px repeat-x,
+    radial-gradient(circle, rgba(5,10,20,1) 2.6px, transparent 3.2px) 0 calc(100% - 4px) / 16px 10px repeat-x,
+    rgba(140, 170, 210, 0.08);
+  border: 1px solid var(--border-gold-soft);
+}
+.vault-nf-track {
+  display: flex; gap: 10px; overflow-x: auto; padding: 0 12px;
+  scroll-snap-type: x proximity; scroll-padding: 0 12px; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+}
+.vault-nf-track::-webkit-scrollbar { display: none; }
+.vault-nf-card {
+  flex: none; width: 128px; scroll-snap-align: start;
+  display: flex; flex-direction: column; gap: 6px;
+  text-decoration: none; color: var(--text-main);
+  background: none; border: none; padding: 0; font: inherit; text-align: right; cursor: pointer;
+}
+.vault-nf-img {
+  position: relative; display: block; width: 100%; aspect-ratio: 1 / 1;
+  border-radius: 8px; overflow: hidden;
+  border: 1px solid var(--border-gold-soft);
+  background: var(--obsidian-raised);
+}
+.vault-nf-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vault-nf-card:hover .vault-nf-img { border-color: var(--border-gold); }
+.vault-nf-done {
+  position: absolute; bottom: 6px; left: 6px; width: 18px; height: 18px; border-radius: 50%;
+  background: rgba(255, 210, 110, 0.92); color: #1a1200; font-size: 11px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.vault-nf-lock {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 26px; color: #bfe6ff; background: rgba(5, 10, 20, 0.55);
+}
+.vault-nf-title {
+  font-size: 12.5px; line-height: 1.35;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+@media (max-width: 600px) {
+  .vault-nf-card { width: 112px; }
+}

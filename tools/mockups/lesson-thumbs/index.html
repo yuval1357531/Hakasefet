@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>תמונת שיעור — אפשרויות (הדמיה בלבד)</title>
+<link rel="stylesheet" href="../../../css/theme.css"><link rel="stylesheet" href="../../../css/dashboard.css">
+<style>
+body{background:#050a14;color:#cfe3ff;font-family:inherit;margin:0;padding:24px 12px}
+h1{font-size:18px;text-align:center;margin:0 0 4px} .sub{text-align:center;opacity:.6;font-size:13px;margin-bottom:24px}
+.grid{display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
+.col{width:100%;max-width:340px;box-sizing:border-box}
+*{box-sizing:border-box} .col h2{font-size:15px;margin:0 0 4px;color:#ffd98a} .col p{font-size:12px;opacity:.65;margin:0 0 10px;min-height:32px}
+.lesson-tabs{display:flex;flex-direction:column;gap:10px}
+/* option A: narrow sleeve */
+.sl{position:relative;overflow:hidden}
+.sl .sleeve{position:absolute;top:0;bottom:0;right:0;background-size:cover;background-position:center}
+.A .sleeve{width:46px;border-left:1px solid var(--border-gold-soft)}
+.A .lesson-tab{padding-right:58px}
+/* option B: wide sleeve fading into the button */
+.B .sleeve{width:96px;-webkit-mask-image:linear-gradient(to left,#000 40%,transparent);mask-image:linear-gradient(to left,#000 40%,transparent)}
+.B .lesson-tab{padding-right:84px}
+/* option C: diagonal corner */
+.C .sleeve{width:78px;clip-path:polygon(0 0,100% 0,100% 100%,30% 100%)}
+.C .lesson-tab{padding-right:78px}
+.sl .lesson-tab-check{position:relative;z-index:1;background:rgba(5,10,20,.55)}
+.sl .lesson-tab-title{position:relative;z-index:1}
+/* formats */
+.fmts{display:flex;gap:18px;justify-content:center;align-items:flex-end;flex-wrap:wrap;margin-top:34px}
+.fmt{text-align:center;font-size:12px;opacity:.85}
+.fmt .box{background:url(real.webp) center/cover;border:1px solid var(--border-gold-soft);border-radius:10px;margin:0 auto 8px}
+.fmt b{display:block;color:#ffd98a;font-size:13px}
+</style></head><body>
+<h1>תמונת שיעור — איך זה יכול להיראות</h1>
+<div class="sub">הדמיה בלבד · התמונה העליונה היא זו שהעלית בפועל</div>
+<div class="grid">
+
+<div class="col"><h2>עכשיו</h2><p>מלבן קטן בתוך הכפתור</p><div class="lesson-tabs">
+<a class="lesson-tab is-done has-thumb"><span class="lesson-tab-check">✓</span><img class="lesson-tab-thumb" src="real.webp"><span class="lesson-tab-title">שיעור 2 - המפתח לחיים של ביטחון , חופש ויציבות</span></a>
+<a class="lesson-tab has-thumb"><span class="lesson-tab-check"></span><img class="lesson-tab-thumb" src="a.jpg"><span class="lesson-tab-title">שיעור 3 - דוגמה</span></a>
+<a class="lesson-tab"><span class="lesson-tab-check"></span><span class="lesson-tab-title">שיעור 4 - בלי תמונה</span></a>
+</div></div>
+
+<div class="col A"><h2>א. שרוול צר</h2><p>פס עומד בגובה הכפתור, צמוד לקצה הימני</p><div class="lesson-tabs">
+<a class="lesson-tab is-done sl"><span class="sleeve" style="background-image:url(real.webp)"></span><span class="lesson-tab-check">✓</span><span class="lesson-tab-title">שיעור 2 - המפתח לחיים של ביטחון , חופש ויציבות</span></a>
+<a class="lesson-tab sl"><span class="sleeve" style="background-image:url(a.jpg)"></span><span class="lesson-tab-check"></span><span class="lesson-tab-title">שיעור 3 - דוגמה</span></a>
+<a class="lesson-tab"><span class="lesson-tab-check"></span><span class="lesson-tab-title">שיעור 4 - בלי תמונה</span></a>
+</div></div>
+
+<div class="col B"><h2>ב. שרוול נמוג</h2><p>רחב יותר, נמס לתוך הכפתור בלי קו</p><div class="lesson-tabs">
+<a class="lesson-tab is-done sl"><span class="sleeve" style="background-image:url(real.webp)"></span><span class="lesson-tab-check">✓</span><span class="lesson-tab-title">שיעור 2 - המפתח לחיים של ביטחון , חופש ויציבות</span></a>
+<a class="lesson-tab sl"><span class="sleeve" style="background-image:url(a.jpg)"></span><span class="lesson-tab-check"></span><span class="lesson-tab-title">שיעור 3 - דוגמה</span></a>
+<a class="lesson-tab"><span class="lesson-tab-check"></span><span class="lesson-tab-title">שיעור 4 - בלי תמונה</span></a>
+</div></div>
+
+<div class="col C"><h2>ג. פינה אלכסונית</h2><p>חיתוך באלכסון, מרגיש כמו תווית</p><div class="lesson-tabs">
+<a class="lesson-tab is-done sl"><span class="sleeve" style="background-image:url(real.webp)"></span><span class="lesson-tab-check">✓</span><span class="lesson-tab-title">שיעור 2 - המפתח לחיים של ביטחון , חופש ויציבות</span></a>
+<a class="lesson-tab sl"><span class="sleeve" style="background-image:url(a.jpg)"></span><span class="lesson-tab-check"></span><span class="lesson-tab-title">שיעור 3 - דוגמה</span></a>
+<a class="lesson-tab"><span class="lesson-tab-check"></span><span class="lesson-tab-title">שיעור 4 - בלי תמונה</span></a>
+</div></div>
+</div>
+
+<h1 style="margin-top:40px">פרופורציות לתמונה (אותה תמונה, בנטפליקס)</h1>
+<div class="fmts">
+<div class="fmt"><div class="box" style="width:120px;aspect-ratio:3/4"></div><b>3:4 פוסטר</b>מומלץ · עובד גם לשרוול</div>
+<div class="fmt"><div class="box" style="width:100px;aspect-ratio:9/16"></div><b>9:16 סטורי</b>צר וגבוה</div>
+<div class="fmt"><div class="box" style="width:120px;aspect-ratio:1/1"></div><b>1:1 ריבוע</b></div>
+<div class="fmt"><div class="box" style="width:200px;aspect-ratio:16/9"></div><b>16:9 רוחב</b>כמו יוטיוב</div>
+</div>
+</body></html>
