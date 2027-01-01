@@ -47,7 +47,7 @@ function frameHTML(lesson, split, plate) {
   }
   const n = (split(lesson.title).num.match(/\d+/) || [])[0];
   const word = n || String(lesson.title || '').trim().split(/[\s-]+/)[0];
-  return `<span class="vf-sq is-plate" style="--k:${plate}"><b class="${n ? '' : 'is-word'}">${esc(word)}</b>${lock}</span>`;
+  return `<span class="vf-sq is-plate" style="--k:${plate}"><b class="${n ? '' : word.length > 7 ? 'is-word is-long' : 'is-word'}">${esc(word)}</b>${lock}</span>`;
 }
 
 // films: [{ key, name, lessons }] or [{ key, tabs: [{ key, name, lessons }] }]
