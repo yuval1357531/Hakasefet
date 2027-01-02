@@ -1,12 +1,17 @@
 // תצוגת נטפליקס של הפורטל: פילם לכל נושא. השיעור שבפוקוס מוגדל בתוך
-// "זכוכית" על הפילם, הפילם נח עליו ואז עובר בדיוק לבא, כמו במקרנה.
+// "זכוכית" על הפילם. הפילם מאחור זז כל הזמן, פילם אחד ימינה והבא שמאלה,
+// וכשהשיעור הבא נבלע כולו מאחורי הזכוכית הוא נכנס בה חלק עד המרכז.
 // הקובץ הזה מקבל רשימות שיעורים מוכנות ורק מצייר ומניע אותן; מאיפה
 // השיעורים מגיעים ומי רואה אותם נקבע ב-vaultSection.js.
 
 const PITCH = 85; // one frame on the strip
 const LENS = 153; // the same frame inside the lens
 const CENTER = 120.5; // lens centre, from the film's left edge
-const REST_MS = 4200;
+const FRAME_MS = 5200; // the strip's steady pace: one frame
+// Inside one frame's travel: at 0.6 the next lesson is exactly all behind the
+// lens ((LENS - PITCH) / 2 from its centre); from there it slides in.
+const SLIDE_AT = 0.6;
+const SLIDE_LEN = 0.3;
 const PLATES = ['230,110,130', '235,125,75', '225,165,80', '235,180,90', '110,190,215', '225,120,125', '245,195,95', '130,170,245', '120,215,190', '165,135,235'];
 
 const mod = (a, n) => ((a % n) + n) % n;
@@ -75,11 +80,14 @@ export function vaultFilmsHTML(films) {
 // keeps the same order and the same frame in focus.
 export function mountVaultFilms(root, { films, state, split, hrefFor, onLocked }) {
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const reels = [...root.querySelectorAll('.vf')].map((el, i) => reel(el, films[i], PLATES[mod(i - 1, PLATES.length)]));
+  const reels = [...root.querySelectorAll('.vf')].map((el, i) => reel(el, films[i], PLATES[mod(i - 1, PLATES.length)], i));
   let live = null;
   let ticking = 0;
+  let loop = 0;
+  let last = 0;
 
-  function reel(el, film, plate) {
+  function reel(el, film, plate, index) {
+    const dir = index % 2 ? -1 : 1; // 1: the film runs to the right, lessons enter from the left
     const stage = el.querySelector('.vf-stage');
     const side = el.querySelector('.vf-side');
     const lens = el.querySelector('.vf-lens');
@@ -89,24 +97,25 @@ export function mountVaultFilms(root, { films, state, split, hrefFor, onLocked }
     let list = [];
     let pad = 0;
     let key = '';
-    let pos = 0;
+    let pos = 0; // the strip behind
+    let off = 0; // how far the lens is ahead of it (or behind it)
     let cur = -1;
-    let raf = 0;
-    let timer = 0;
     let drag = false;
+    let move = null; // a glide after a touch: { from, to, off, ms, t0 }
+    let pace = 1; // 0..1, eases back to full speed after a touch
     let built = false;
 
-    const put = (track, pitch, centre) => {
-      track.style.transform = `translate3d(${centre - pitch / 2 - (list.length + pad - pos) * pitch}px,0,0)`;
+    const put = (track, pitch, centre, at) => {
+      track.style.transform = `translate3d(${centre - pitch / 2 - (list.length + pad - at) * pitch}px,0,0)`;
     };
     function draw() {
       pos = mod(pos, list.length);
-      put(tracks[0], PITCH, CENTER);
-      put(tracks[1], LENS, LENS / 2);
-      const i = mod(Math.round(pos), list.length);
+      state.pos[key] = pos;
+      put(tracks[0], PITCH, CENTER, pos);
+      put(tracks[1], LENS, LENS / 2, pos + off);
+      const i = mod(Math.round(pos + off), list.length);
       if (i === cur) return;
       cur = i;
-      state.pos[key] = i;
       const lesson = list[i];
       const { num, name } = split(lesson.title);
       const size = name.length > 105 ? ' is-long is-xlong' : name.length > 56 ? ' is-long' : '';
@@ -114,44 +123,58 @@ export function mountVaultFilms(root, { films, state, split, hrefFor, onLocked }
       capEl.innerHTML = `<span class="vf-cap-in">${num ? `<span class="vf-num">${esc(num)}</span>` : ''}<span class="vf-title${size}">${esc(name)}</span></span>`;
     }
     function load(source) {
-      cancelAnimationFrame(raf);
-      clearTimeout(timer);
+      move = null;
       key = source.key;
-      // the strip runs left to right, so the list is laid out backwards:
-      // the next lesson always waits on the right, where the film is visible
-      list = source.lessons.length ? [source.lessons[0], ...source.lessons.slice(1).reverse()] : [];
+      // the strip is drawn right to left, so a film that runs to the left is
+      // laid out backwards: either way the lessons come in their own order
+      list = dir > 0 || !source.lessons.length ? [...source.lessons] : [source.lessons[0], ...source.lessons.slice(1).reverse()];
       cur = -1;
-      pos = Math.min(state.pos[key] || 0, list.length - 1);
+      off = 0;
+      pos = state.pos[key];
+      // neighbouring films never change lesson at the same moment
+      if (pos === undefined) pos = still || list.length < 2 ? 0 : dir * ((index * 0.23) % 0.5);
       pad = Math.ceil(side.offsetWidth / PITCH) + 1;
       const cells = [];
       for (let i = list.length + pad; i >= -pad; i--) cells.push(frameHTML(list[mod(i, list.length)], split, color));
       const html = cells.map((c) => `<div class="vf-frame">${c}</div>`).join('');
       tracks.forEach((t) => (t.innerHTML = html));
+      if (!still && list.length > 1) follow();
       draw();
-      rest(REST_MS);
+      run();
     }
-    function glide(to, ms, auto) {
-      cancelAnimationFrame(raf);
-      const from = pos;
-      const t0 = performance.now();
-      const step = (now) => {
-        if (!el.isConnected) return;
-        const p = still ? 1 : Math.min(1, (now - t0) / ms);
-        const e = auto ? (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2) : 1 - Math.pow(1 - p, 4);
-        pos = from + (to - from) * e;
+    // Where the lens stands while the strip drifts: on its lesson, until the
+    // next one is all behind the glass.
+    function follow() {
+      const t = dir * pos;
+      const n = Math.floor(t);
+      const p = Math.max(0, Math.min(1, (t - n - SLIDE_AT) / SLIDE_LEN));
+      off = dir * (n + p * p * p * (p * (6 * p - 15) + 10)) - pos;
+    }
+    function glide(to, ms) {
+      move = { from: pos, to, off, ms: still ? 1 : ms, t0: performance.now() };
+      run();
+    }
+    // One step of this film; false when it has nothing left to do.
+    function tick(now, dt) {
+      if (!built || drag || !list.length) return false;
+      if (move) {
+        const p = Math.max(0, Math.min(1, (now - move.t0) / move.ms));
+        const e = 1 - Math.pow(1 - p, 4);
+        pos = move.from + (move.to - move.from) * e;
+        off = move.off * (1 - e);
+        if (p === 1) {
+          move = null;
+          pace = 0;
+        }
         draw();
-        if (p < 1) raf = requestAnimationFrame(step);
-        else rest(auto ? REST_MS : 7000);
-      };
-      raf = requestAnimationFrame(step);
-    }
-    function rest(ms) {
-      clearTimeout(timer);
-      if (still || drag || live !== api || list.length < 2) return;
-      timer = setTimeout(() => {
-        if (el.isConnected && !document.hidden) glide(Math.round(pos) - 1, 1300, true);
-        else if (el.isConnected) rest(REST_MS);
-      }, ms);
+        return true;
+      }
+      if (still || list.length < 2 || !api.seen) return false;
+      pace = Math.min(1, pace + dt / 900);
+      pos += (dir * dt * pace) / FRAME_MS;
+      follow();
+      draw();
+      return true;
     }
     function enter() {
       const lesson = list[cur];
@@ -160,7 +183,7 @@ export function mountVaultFilms(root, { films, state, split, hrefFor, onLocked }
         return;
       }
       state.returnTo = film.key;
-      openDoor(lens.querySelectorAll('.vf-sq')[list.length + pad - cur] || lens, lesson, color);
+      openDoor(lens.querySelectorAll('.vf-sq')[list.length + pad - Math.round(pos + off)] || lens, lesson, color);
     }
 
     let x = 0;
@@ -168,11 +191,12 @@ export function mountVaultFilms(root, { films, state, split, hrefFor, onLocked }
     let y0 = 0;
     let v = 0;
     let lastT = 0;
+    let pos0 = 0;
     stage.addEventListener('pointerdown', (e) => {
       if (e.button) return;
-      cancelAnimationFrame(raf);
-      clearTimeout(timer);
+      move = null;
       drag = true;
+      pos0 = pos;
       x = x0 = e.clientX;
       y0 = e.clientY;
       v = 0;
@@ -197,18 +221,27 @@ export function mountVaultFilms(root, { films, state, split, hrefFor, onLocked }
     const release = (e) => {
       if (!drag) return;
       drag = false;
-      if (e.type === 'pointerup' && Math.abs(e.clientX - x0) < 7 && Math.abs(e.clientY - y0) < 7) {
+      const tap = Math.abs(e.clientX - x0) < 7;
+      if (tap && (e.type !== 'pointerup' || Math.abs(e.clientY - y0) >= 7)) {
+        // the page was scrolled over the film: it just goes on from where it was
+        pos = pos0;
+        run();
+        return;
+      }
+      if (tap) {
         const d = side.getBoundingClientRect().left + CENTER - e.clientX;
+        pos = pos0;
         if (Math.abs(d) < LENS / 2) {
-          glide(Math.round(pos), 200);
+          draw();
+          run();
           enter();
         } else {
-          glide(Math.round(pos) + Math.sign(d) * Math.max(1, Math.round(Math.abs(d) / PITCH)), 650);
+          glide(Math.round(pos + d / PITCH), 650);
         }
         return;
       }
       if (e.timeStamp - lastT > 90) v = 0;
-      glide(Math.round(pos + Math.max(-4, Math.min(4, v * 2))), 750);
+      glide(Math.round(pos + off + Math.max(-4, Math.min(4, v * 2))), 750);
     };
     stage.addEventListener('pointerup', release);
     stage.addEventListener('pointercancel', release);
@@ -216,8 +249,8 @@ export function mountVaultFilms(root, { films, state, split, hrefFor, onLocked }
       if (drag && !stage.hasPointerCapture(e.pointerId)) release(e);
     });
     stage.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight') glide(Math.round(pos) - 1, 500);
-      else if (e.key === 'ArrowLeft') glide(Math.round(pos) + 1, 500);
+      if (e.key === 'ArrowRight') glide(Math.round(pos + off) - 1, 500);
+      else if (e.key === 'ArrowLeft') glide(Math.round(pos + off) + 1, 500);
       else if (e.key === 'Enter') enter();
       else return;
       e.preventDefault();
@@ -246,6 +279,8 @@ export function mountVaultFilms(root, { films, state, split, hrefFor, onLocked }
     const api = {
       el,
       stage,
+      seen: false,
+      tick,
       build() {
         if (built) return;
         built = true;
@@ -254,8 +289,6 @@ export function mountVaultFilms(root, { films, state, split, hrefFor, onLocked }
       },
       setLive(on) {
         el.classList.toggle('is-live', on);
-        if (on && built) rest(2600);
-        else clearTimeout(timer);
       },
     };
     return api;
@@ -295,7 +328,25 @@ export function mountVaultFilms(root, { films, state, split, hrefFor, onLocked }
     }, 80);
   }
 
-  // Only the film in front of the viewer is lit and moving.
+  // One clock for all the films; it stops when none of them is on screen.
+  function run() {
+    if (loop) return;
+    last = performance.now();
+    loop = requestAnimationFrame(beat);
+  }
+  function beat(now) {
+    loop = 0;
+    if (!root.isConnected) return;
+    const dt = Math.max(0, Math.min(50, now - last));
+    last = now;
+    let busy = false;
+    reels.forEach((r) => {
+      if (r.tick(now, dt)) busy = true;
+    });
+    if (busy && !loop) loop = requestAnimationFrame(beat);
+  }
+
+  // Every film on screen moves; only the one in front of the viewer is lit.
   function pick() {
     ticking = 0;
     if (!root.isConnected) {
@@ -334,6 +385,15 @@ export function mountVaultFilms(root, { films, state, split, hrefFor, onLocked }
     { rootMargin: '500px 0px' }
   );
   reels.forEach((r) => near.observe(r.el));
+  const seen = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      const r = reels.find((x) => x.stage === e.target);
+      r.seen = e.isIntersecting;
+      r.el.classList.toggle('is-moving', e.isIntersecting);
+    });
+    run();
+  });
+  reels.forEach((r) => seen.observe(r.stage));
   document.addEventListener('scroll', onScroll, { capture: true, passive: true });
 
   if (state.returnTo) {
