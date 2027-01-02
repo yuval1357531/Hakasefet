@@ -73,6 +73,10 @@ import {
 } from '../lessonUnlock.js';
 
 
+// The Netflix view is hidden from students until Yuval says to reveal it;
+// the master keeps the switch. To open it to everyone: true.
+const NETFLIX_OPEN = false;
+
 // Random order / focused frame of the Netflix films (see vaultFilms.js).
 const filmState = { order: {}, pos: {}, tab: '', returnTo: null };
 
@@ -366,7 +370,8 @@ export async function mountVaultHome(container, section, session) {
     // management list untouched, per the "לא ליצור ממשק מסורבל" scope --
     // group ASSIGNMENT happens in its own small accordion below, not by
     // reorganizing this list.
-    const netflixOn = !editMode && localStorage.getItem('vaultNetflixView') === '1';
+    const netflixAllowed = NETFLIX_OPEN || auth.isAdmin();
+    const netflixOn = netflixAllowed && !editMode && localStorage.getItem('vaultNetflixView') === '1';
     const studentBuckets = !editMode ? organizeLessonsByGroup(netflixOn ? lessons : visibleLessons, groups) : [];
     const films = netflixOn ? netflixFilms() : [];
     const groupedLessonListHTML = netflixOn
@@ -380,7 +385,7 @@ export async function mountVaultHome(container, section, session) {
     // Switch between the regular list (the default) and the Netflix films.
     // Sits beside the bonus folder button, same height. Remembered per device.
     const netflixToggleHTML =
-      !editMode
+      netflixAllowed && !editMode
         ? `<div class="vault-nf-switch">
             <span>נטפליקס</span>
             <button type="button" class="vault-nf-help" id="vaultNetflixHelp" aria-label="הסבר">?</button>

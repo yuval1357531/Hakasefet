@@ -1,8 +1,10 @@
 -- הכספת — צילום מלא של מבנה מסד הנתונים (Supabase project zlxuyvvriwwvvlkbrzgb)
--- נוצר אוטומטית מהמסד החי ב-2026-12-15. בלי נתוני משתמשים — רק מבנה:
--- טבלאות, אינדקסים, פונקציות, טריגרים, מדיניות RLS ו-buckets.
--- לבנייה מחדש על פרויקט Supabase ריק: להריץ את הקובץ הזה ב-SQL Editor.
--- (סדר הטבלאות אלפביתי; אם מפתח זר נכשל — להריץ שוב, או להריץ קודם את הטבלה שהוא מפנה אליה.)
+-- נוצר אוטומטית מהמסד החי ב-2027-01-02. בלי נתונים — רק מבנה:
+-- טבלאות, מפתחות זרים, אינדקסים, פונקציות, הרשאות, טריגרים, מדיניות RLS ו-buckets.
+-- לבנייה מחדש על פרויקט Supabase ריק: להריץ את כל הקובץ פעם אחת ב-SQL Editor.
+-- אחר כך טוענים את הנתונים עם tools/backup/restore.mjs (ראו SYSTEM-REBUILD.md, סעיף 5).
+
+set check_function_bodies = off;
 
 create table if not exists public.bot_knowledge_items (
   id text not null,
@@ -21,8 +23,7 @@ create table if not exists public.burn_paths (
   started_at timestamp with time zone not null default now(),
   log jsonb not null default '{}'::jsonb,
   completed_at timestamp with time zone,
-  constraint burn_paths_pkey PRIMARY KEY (user_id),
-  constraint burn_paths_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+  constraint burn_paths_pkey PRIMARY KEY (user_id)
 );
 alter table public.burn_paths enable row level security;
 
@@ -34,11 +35,10 @@ create table if not exists public.comments (
   text text not null,
   status text not null default 'pending'::text,
   created_at timestamp with time zone not null default now(),
-  constraint comments_lesson_id_fkey FOREIGN KEY (lesson_id) REFERENCES vault_lessons(id) ON DELETE CASCADE,
+  reply_to uuid,
   constraint comments_pkey PRIMARY KEY (id),
   constraint comments_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'hidden'::text]))),
-  constraint comments_text_check CHECK (((char_length(text) >= 1) AND (char_length(text) <= 2000))),
-  constraint comments_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+  constraint comments_text_check CHECK (((char_length(text) >= 1) AND (char_length(text) <= 2000)))
 );
 alter table public.comments enable row level security;
 
@@ -53,7 +53,6 @@ create table if not exists public.content_lessons (
   duration text not null default ''::text,
   order integer not null default 0,
   is_active boolean not null default true,
-  constraint content_lessons_module_id_fkey FOREIGN KEY (module_id) REFERENCES modules(id) ON DELETE CASCADE,
   constraint content_lessons_pkey PRIMARY KEY (id)
 );
 alter table public.content_lessons enable row level security;
@@ -66,8 +65,7 @@ create table if not exists public.courses (
   thumbnail text,
   is_active boolean not null default true,
   order integer not null default 0,
-  constraint courses_pkey PRIMARY KEY (id),
-  constraint courses_section_id_fkey FOREIGN KEY (section_id) REFERENCES sections(id)
+  constraint courses_pkey PRIMARY KEY (id)
 );
 alter table public.courses enable row level security;
 
@@ -86,9 +84,7 @@ create table if not exists public.daily_wheel_spins (
   sentence_text text not null,
   spun_at timestamp with time zone not null default now(),
   seen_ids text[] not null default '{}'::text[],
-  constraint daily_wheel_spins_pkey PRIMARY KEY (user_id),
-  constraint daily_wheel_spins_sentence_id_fkey FOREIGN KEY (sentence_id) REFERENCES daily_wheel_sentences(id) ON DELETE SET NULL,
-  constraint daily_wheel_spins_user_id_fkey FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE
+  constraint daily_wheel_spins_pkey PRIMARY KEY (user_id)
 );
 alter table public.daily_wheel_spins enable row level security;
 
@@ -102,8 +98,7 @@ create table if not exists public.device_alerts (
   resolved_at timestamp with time zone,
   student_id uuid not null,
   reason text not null,
-  constraint device_alerts_pkey PRIMARY KEY (id),
-  constraint device_alerts_student_id_fkey FOREIGN KEY (student_id) REFERENCES profiles(id) ON DELETE CASCADE
+  constraint device_alerts_pkey PRIMARY KEY (id)
 );
 alter table public.device_alerts enable row level security;
 
@@ -130,7 +125,6 @@ create table if not exists public.free_tutorials (
   expires_at date,
   created_at timestamp with time zone not null default now(),
   updated_at timestamp with time zone not null default now(),
-  constraint free_tutorials_lesson_id_fkey FOREIGN KEY (lesson_id) REFERENCES vault_lessons(id) ON DELETE CASCADE,
   constraint free_tutorials_pkey PRIMARY KEY (id),
   constraint free_tutorials_slug_key UNIQUE (slug)
 );
@@ -144,10 +138,8 @@ create table if not exists public.freedom_comments (
   text text not null,
   status text not null default 'pending'::text,
   created_at timestamp with time zone not null default now(),
-  constraint freedom_comments_lesson_id_fkey FOREIGN KEY (lesson_id) REFERENCES freedom_lessons(id) ON DELETE CASCADE,
   constraint freedom_comments_pkey PRIMARY KEY (id),
-  constraint freedom_comments_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'hidden'::text]))),
-  constraint freedom_comments_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+  constraint freedom_comments_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'hidden'::text])))
 );
 alter table public.freedom_comments enable row level security;
 
@@ -188,7 +180,6 @@ create table if not exists public.freedom_messages (
   linked_lesson_id text not null,
   text text not null,
   order integer not null default 0,
-  constraint freedom_messages_linked_lesson_id_fkey FOREIGN KEY (linked_lesson_id) REFERENCES freedom_lessons(id) ON DELETE CASCADE,
   constraint freedom_messages_pkey PRIMARY KEY (id)
 );
 alter table public.freedom_messages enable row level security;
@@ -202,7 +193,6 @@ create table if not exists public.journal_saved_items (
   saved_at timestamp with time zone not null default now(),
   constraint journal_saved_items_pkey PRIMARY KEY (id),
   constraint journal_saved_items_section_id_check CHECK ((section_id = ANY (ARRAY['vault'::text, 'survivalToFreedom'::text, 'personalGuidance'::text]))),
-  constraint journal_saved_items_student_id_fkey FOREIGN KEY (student_id) REFERENCES profiles(id) ON DELETE CASCADE,
   constraint journal_saved_items_student_id_highlight_id_lesson_id_key UNIQUE (student_id, highlight_id, lesson_id)
 );
 alter table public.journal_saved_items enable row level security;
@@ -212,10 +202,19 @@ create table if not exists public.lesson_melts (
   section text not null,
   lesson_id text not null,
   melted_at timestamp with time zone not null default now(),
-  constraint lesson_melts_pkey PRIMARY KEY (user_id, section, lesson_id),
-  constraint lesson_melts_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+  constraint lesson_melts_pkey PRIMARY KEY (user_id, section, lesson_id)
 );
 alter table public.lesson_melts enable row level security;
+
+create table if not exists public.lesson_ratings (
+  user_id uuid not null,
+  lesson_id text not null,
+  rating smallint not null,
+  updated_at timestamp with time zone not null default now(),
+  constraint lesson_ratings_pkey PRIMARY KEY (user_id, lesson_id),
+  constraint lesson_ratings_rating_check CHECK (((rating >= 1) AND (rating <= 5)))
+);
+alter table public.lesson_ratings enable row level security;
 
 create table if not exists public.login_events (
   id uuid not null default gen_random_uuid(),
@@ -227,8 +226,7 @@ create table if not exists public.login_events (
   device_fingerprint text,
   ip text,
   user_agent text,
-  constraint login_events_pkey PRIMARY KEY (id),
-  constraint login_events_user_id_fkey FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE
+  constraint login_events_pkey PRIMARY KEY (id)
 );
 alter table public.login_events enable row level security;
 
@@ -240,8 +238,7 @@ create table if not exists public.login_streaks (
   updated_at timestamp with time zone not null default now(),
   last_pull_at timestamp with time zone,
   deadline_at timestamp with time zone,
-  constraint login_streaks_pkey PRIMARY KEY (user_id),
-  constraint login_streaks_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+  constraint login_streaks_pkey PRIMARY KEY (user_id)
 );
 alter table public.login_streaks enable row level security;
 
@@ -271,7 +268,6 @@ create table if not exists public.master_login_alerts (
   match_confidence text,
   resolved boolean not null default false,
   resolved_at timestamp with time zone,
-  constraint master_login_alerts_matched_student_id_fkey FOREIGN KEY (matched_student_id) REFERENCES profiles(id) ON DELETE SET NULL,
   constraint master_login_alerts_pkey PRIMARY KEY (id)
 );
 alter table public.master_login_alerts enable row level security;
@@ -282,7 +278,6 @@ create table if not exists public.modules (
   title text not null,
   description text not null default ''::text,
   order integer not null default 0,
-  constraint modules_course_id_fkey FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
   constraint modules_pkey PRIMARY KEY (id)
 );
 alter table public.modules enable row level security;
@@ -292,8 +287,7 @@ create table if not exists public.password_reset_events (
   user_id uuid not null,
   email text not null,
   created_at timestamp with time zone not null default now(),
-  constraint password_reset_events_pkey PRIMARY KEY (id),
-  constraint password_reset_events_user_id_fkey FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE
+  constraint password_reset_events_pkey PRIMARY KEY (id)
 );
 alter table public.password_reset_events enable row level security;
 
@@ -369,8 +363,7 @@ create table if not exists public.personal_notebook_entries (
   student_id uuid not null,
   text text not null,
   created_at timestamp with time zone not null default now(),
-  constraint personal_notebook_entries_pkey PRIMARY KEY (id),
-  constraint personal_notebook_entries_student_id_fkey FOREIGN KEY (student_id) REFERENCES profiles(id) ON DELETE CASCADE
+  constraint personal_notebook_entries_pkey PRIMARY KEY (id)
 );
 alter table public.personal_notebook_entries enable row level security;
 
@@ -389,7 +382,6 @@ create table if not exists public.profiles (
   permission_personal_guidance boolean not null default false,
   active_session_id text,
   journal_seen_by_admin_at timestamp with time zone,
-  constraint profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE,
   constraint profiles_pkey PRIMARY KEY (id),
   constraint profiles_status_check CHECK ((status = ANY (ARRAY['active'::text, 'blocked'::text])))
 );
@@ -402,8 +394,7 @@ create table if not exists public.progress (
   last_watched_at timestamp with time zone,
   progress_percent integer not null default 0,
   constraint progress_pkey PRIMARY KEY (user_id, lesson_id),
-  constraint progress_progress_percent_check CHECK ((progress_percent = ANY (ARRAY[0, 100]))),
-  constraint progress_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+  constraint progress_progress_percent_check CHECK ((progress_percent = ANY (ARRAY[0, 100])))
 );
 alter table public.progress enable row level security;
 
@@ -426,9 +417,7 @@ create table if not exists public.streak_claims (
   user_id uuid not null,
   reward_id text not null,
   claimed_at timestamp with time zone not null default now(),
-  constraint streak_claims_pkey PRIMARY KEY (user_id, reward_id),
-  constraint streak_claims_reward_id_fkey FOREIGN KEY (reward_id) REFERENCES streak_rewards(id) ON DELETE CASCADE,
-  constraint streak_claims_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+  constraint streak_claims_pkey PRIMARY KEY (user_id, reward_id)
 );
 alter table public.streak_claims enable row level security;
 
@@ -458,10 +447,8 @@ create table if not exists public.student_focus_items (
   broadcast_id text,
   attachment_path text,
   attachment_name text,
-  constraint student_focus_items_created_by_fkey FOREIGN KEY (created_by) REFERENCES profiles(id),
   constraint student_focus_items_pkey PRIMARY KEY (id),
   constraint student_focus_items_status_check CHECK ((status = ANY (ARRAY['open'::text, 'done'::text]))),
-  constraint student_focus_items_student_id_fkey FOREIGN KEY (student_id) REFERENCES profiles(id) ON DELETE CASCADE,
   constraint student_focus_items_type_check CHECK ((type = ANY (ARRAY['pinned'::text, 'task'::text])))
 );
 alter table public.student_focus_items enable row level security;
@@ -487,6 +474,7 @@ create table if not exists public.vault_lesson_groups (
   name text not null,
   order integer not null default 0,
   linked_lesson_ids text[] not null default '{}'::text[],
+  featured_lesson_id text,
   constraint vault_lesson_groups_pkey PRIMARY KEY (id)
 );
 alter table public.vault_lesson_groups enable row level security;
@@ -501,11 +489,26 @@ create table if not exists public.vault_lessons (
   hint_text text not null default ''::text,
   description_mode text not null default 'inline'::text,
   unlock_streak integer,
+  thumb_url text,
   constraint vault_lessons_description_mode_check CHECK ((description_mode = ANY (ARRAY['inline'::text, 'popup'::text]))),
   constraint vault_lessons_pkey PRIMARY KEY (id),
   constraint vault_lessons_unlock_streak_check CHECK (((unlock_streak IS NULL) OR (unlock_streak > 0)))
 );
 alter table public.vault_lessons enable row level security;
+
+create table if not exists public.vault_lessons_order_backup_20261231 (
+  id text,
+  order integer
+);
+alter table public.vault_lessons_order_backup_20261231 enable row level security;
+
+create table if not exists public.vault_top_periods (
+  period_start date not null,
+  lesson_ids text[] not null,
+  source text not null default 'portal'::text,
+  constraint vault_top_periods_pkey PRIMARY KEY (period_start)
+);
+alter table public.vault_top_periods enable row level security;
 
 create table if not exists public.vault_topics (
   id text not null,
@@ -516,6 +519,66 @@ create table if not exists public.vault_topics (
   constraint vault_topics_pkey PRIMARY KEY (id)
 );
 alter table public.vault_topics enable row level security;
+
+alter table public.burn_paths add constraint burn_paths_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+alter table public.comments add constraint comments_lesson_id_fkey FOREIGN KEY (lesson_id) REFERENCES vault_lessons(id) ON DELETE CASCADE;
+
+alter table public.comments add constraint comments_reply_to_fkey FOREIGN KEY (reply_to) REFERENCES comments(id) ON DELETE SET NULL;
+
+alter table public.comments add constraint comments_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+alter table public.content_lessons add constraint content_lessons_module_id_fkey FOREIGN KEY (module_id) REFERENCES modules(id) ON DELETE CASCADE;
+
+alter table public.courses add constraint courses_section_id_fkey FOREIGN KEY (section_id) REFERENCES sections(id);
+
+alter table public.daily_wheel_spins add constraint daily_wheel_spins_sentence_id_fkey FOREIGN KEY (sentence_id) REFERENCES daily_wheel_sentences(id) ON DELETE SET NULL;
+
+alter table public.daily_wheel_spins add constraint daily_wheel_spins_user_id_fkey FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE;
+
+alter table public.device_alerts add constraint device_alerts_student_id_fkey FOREIGN KEY (student_id) REFERENCES profiles(id) ON DELETE CASCADE;
+
+alter table public.free_tutorials add constraint free_tutorials_lesson_id_fkey FOREIGN KEY (lesson_id) REFERENCES vault_lessons(id) ON DELETE CASCADE;
+
+alter table public.freedom_comments add constraint freedom_comments_lesson_id_fkey FOREIGN KEY (lesson_id) REFERENCES freedom_lessons(id) ON DELETE CASCADE;
+
+alter table public.freedom_comments add constraint freedom_comments_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+alter table public.freedom_messages add constraint freedom_messages_linked_lesson_id_fkey FOREIGN KEY (linked_lesson_id) REFERENCES freedom_lessons(id) ON DELETE CASCADE;
+
+alter table public.journal_saved_items add constraint journal_saved_items_student_id_fkey FOREIGN KEY (student_id) REFERENCES profiles(id) ON DELETE CASCADE;
+
+alter table public.lesson_melts add constraint lesson_melts_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+alter table public.lesson_ratings add constraint lesson_ratings_lesson_id_fkey FOREIGN KEY (lesson_id) REFERENCES vault_lessons(id) ON DELETE CASCADE;
+
+alter table public.lesson_ratings add constraint lesson_ratings_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+alter table public.login_events add constraint login_events_user_id_fkey FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE;
+
+alter table public.login_streaks add constraint login_streaks_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+alter table public.master_login_alerts add constraint master_login_alerts_matched_student_id_fkey FOREIGN KEY (matched_student_id) REFERENCES profiles(id) ON DELETE SET NULL;
+
+alter table public.modules add constraint modules_course_id_fkey FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE;
+
+alter table public.password_reset_events add constraint password_reset_events_user_id_fkey FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE;
+
+alter table public.personal_notebook_entries add constraint personal_notebook_entries_student_id_fkey FOREIGN KEY (student_id) REFERENCES profiles(id) ON DELETE CASCADE;
+
+alter table public.profiles add constraint profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+alter table public.progress add constraint progress_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+alter table public.streak_claims add constraint streak_claims_reward_id_fkey FOREIGN KEY (reward_id) REFERENCES streak_rewards(id) ON DELETE CASCADE;
+
+alter table public.streak_claims add constraint streak_claims_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+alter table public.student_focus_items add constraint student_focus_items_created_by_fkey FOREIGN KEY (created_by) REFERENCES profiles(id);
+
+alter table public.student_focus_items add constraint student_focus_items_student_id_fkey FOREIGN KEY (student_id) REFERENCES profiles(id) ON DELETE CASCADE;
+
+CREATE INDEX comments_reply_to_idx ON public.comments USING btree (reply_to);
 
 CREATE UNIQUE INDEX device_alerts_active_student_idx ON public.device_alerts USING btree (student_id) WHERE (NOT resolved);
 
@@ -546,6 +609,8 @@ CREATE INDEX idx_password_reset_events_user_id ON public.password_reset_events U
 CREATE INDEX idx_student_focus_items_created_by ON public.student_focus_items USING btree (created_by);
 
 CREATE INDEX idx_student_focus_items_student_id ON public.student_focus_items USING btree (student_id);
+
+CREATE INDEX lesson_ratings_lesson_idx ON public.lesson_ratings USING btree (lesson_id);
 
 CREATE INDEX login_events_user_id_idx ON public.login_events USING btree (user_id, created_at DESC);
 
@@ -685,6 +750,25 @@ AS $function$
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.hk_comment_identity()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if auth.uid() is not null then
+    select coalesce(nullif(split_part(btrim(p.full_name), ' ', 1), ''), new.display_name)
+      into new.display_name from profiles p where p.id = new.user_id;
+    new.created_at := now();
+  end if;
+  if new.reply_to is not null and not exists (select 1 from comments c where c.id = new.reply_to and c.lesson_id = new.lesson_id) then
+    new.reply_to := null;
+  end if;
+  return new;
+end $function$
+;
+
 CREATE OR REPLACE FUNCTION public.hk_count_lever_pull()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -733,57 +817,6 @@ AS $function$
 $function$
 ;
 
--- "טופ 8 של כולם" in the vault's Netflix view. One fixed list per fortnight, starting on
--- a Sunday: the first visit of a new fortnight ranks the lessons by how many people opened
--- them in the last 14 days (all-time openings break ties) and keeps the list until the next.
--- Only lesson ids leave the server; the table itself is closed to everyone.
-create table if not exists public.vault_top_periods (
-  period_start date not null,
-  lesson_ids text[] not null,
-  source text not null default 'portal',
-  constraint vault_top_periods_pkey PRIMARY KEY (period_start)
-);
-alter table public.vault_top_periods enable row level security;
-revoke all on table public.vault_top_periods from anon, authenticated;
-
-CREATE OR REPLACE FUNCTION public.hk_vault_top()
- RETURNS text[]
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare
-  today date := (now() at time zone 'Asia/Jerusalem')::date;
-  start_day date := date '2026-12-27' + ((today - date '2026-12-27') / 14) * 14;
-  ids text[];
-begin
-  if auth.uid() is null or not (hk_is_admin() or has_section_permission('vault')) then
-    return '{}';
-  end if;
-  select lesson_ids into ids from vault_top_periods where period_start = start_day;
-  if ids is not null then return ids; end if;
-  select array_agg(r.id order by r.recent desc, r.total desc, r.ord) into ids
-    from (
-      select l.id::text as id, l."order" as ord, count(*) as total,
-             count(*) filter (where p.last_watched_at > now() - interval '14 days') as recent
-        from progress p
-        join vault_lessons l on l.id::text = p.lesson_id
-       where l.is_active and l.title !~ '^\s*מבוא'
-       group by l.id, l."order"
-       order by recent desc, total desc, l."order"
-       limit 14
-    ) r;
-  if ids is null then return '{}'; end if;
-  insert into vault_top_periods (period_start, lesson_ids) values (start_day, ids)
-    on conflict (period_start) do nothing;
-  select lesson_ids into ids from vault_top_periods where period_start = start_day;
-  return ids;
-end;
-$function$
-;
-revoke all on function public.hk_vault_top() from public, anon;
-grant execute on function public.hk_vault_top() to authenticated;
-
 CREATE OR REPLACE FUNCTION public.hk_is_melted(p_section text, p_id text)
  RETURNS boolean
  LANGUAGE sql
@@ -794,6 +827,17 @@ AS $function$
     select 1 from public.lesson_melts
      where user_id = auth.uid() and section = p_section and lesson_id = p_id
   );
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.hk_lesson_rating(p_lesson text)
+ RETURNS numeric
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select round(avg(r.rating), 2) from lesson_ratings r
+   where r.lesson_id = p_lesson and (hk_is_admin() or has_section_permission('vault'));
 $function$
 ;
 
@@ -898,6 +942,42 @@ end;
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.hk_vault_top()
+ RETURNS text[]
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  today date := (now() at time zone 'Asia/Jerusalem')::date;
+  start_day date := date '2026-12-27' + ((today - date '2026-12-27') / 14) * 14;
+  ids text[];
+begin
+  if auth.uid() is null or not (hk_is_admin() or has_section_permission('vault')) then
+    return '{}';
+  end if;
+  select lesson_ids into ids from vault_top_periods where period_start = start_day;
+  if ids is not null then return ids; end if;
+  select array_agg(r.id order by r.recent desc, r.total desc, r.ord) into ids
+    from (
+      select l.id::text as id, l."order" as ord, count(*) as total,
+             count(*) filter (where p.last_watched_at > now() - interval '14 days') as recent
+        from progress p
+        join vault_lessons l on l.id::text = p.lesson_id
+       where l.is_active and l.title !~ '^\s*מבוא'
+       group by l.id, l."order"
+       order by recent desc, total desc, l."order"
+       limit 14
+    ) r;
+  if ids is null then return '{}'; end if;
+  insert into vault_top_periods (period_start, lesson_ids) values (start_day, ids)
+    on conflict (period_start) do nothing;
+  select lesson_ids into ids from vault_top_periods where period_start = start_day;
+  return ids;
+end;
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.is_admin()
  RETURNS boolean
  LANGUAGE sql
@@ -935,6 +1015,99 @@ end;
 $function$
 ;
 
+revoke execute on function public.burn_master_set(p_done integer) from public, anon, authenticated;
+grant execute on function public.burn_master_set(p_done integer) to authenticated;
+grant execute on function public.burn_master_set(p_done integer) to service_role;
+
+revoke execute on function public.burn_sync(p_start boolean) from public, anon, authenticated;
+grant execute on function public.burn_sync(p_start boolean) to authenticated;
+grant execute on function public.burn_sync(p_start boolean) to service_role;
+
+revoke execute on function public.get_streak_state() from public, anon, authenticated;
+grant execute on function public.get_streak_state() to authenticated;
+grant execute on function public.get_streak_state() to service_role;
+
+revoke execute on function public.has_section_permission(p_section_id text) from public, anon, authenticated;
+grant execute on function public.has_section_permission(p_section_id text) to public;
+grant execute on function public.has_section_permission(p_section_id text) to authenticated;
+grant execute on function public.has_section_permission(p_section_id text) to service_role;
+
+revoke execute on function public.hk_best_streak() from public, anon, authenticated;
+grant execute on function public.hk_best_streak() to public;
+grant execute on function public.hk_best_streak() to anon;
+grant execute on function public.hk_best_streak() to authenticated;
+grant execute on function public.hk_best_streak() to service_role;
+
+revoke execute on function public.hk_burn_steps() from public, anon, authenticated;
+grant execute on function public.hk_burn_steps() to public;
+grant execute on function public.hk_burn_steps() to anon;
+grant execute on function public.hk_burn_steps() to authenticated;
+grant execute on function public.hk_burn_steps() to service_role;
+
+revoke execute on function public.hk_comment_identity() from public, anon, authenticated;
+grant execute on function public.hk_comment_identity() to service_role;
+
+revoke execute on function public.hk_count_lever_pull() from public, anon, authenticated;
+grant execute on function public.hk_count_lever_pull() to service_role;
+
+revoke execute on function public.hk_is_admin() from public, anon, authenticated;
+grant execute on function public.hk_is_admin() to public;
+grant execute on function public.hk_is_admin() to anon;
+grant execute on function public.hk_is_admin() to authenticated;
+grant execute on function public.hk_is_admin() to service_role;
+
+revoke execute on function public.hk_is_melted(p_section text, p_id text) from public, anon, authenticated;
+grant execute on function public.hk_is_melted(p_section text, p_id text) to public;
+grant execute on function public.hk_is_melted(p_section text, p_id text) to anon;
+grant execute on function public.hk_is_melted(p_section text, p_id text) to authenticated;
+grant execute on function public.hk_is_melted(p_section text, p_id text) to service_role;
+
+revoke execute on function public.hk_lesson_rating(p_lesson text) from public, anon, authenticated;
+grant execute on function public.hk_lesson_rating(p_lesson text) to authenticated;
+grant execute on function public.hk_lesson_rating(p_lesson text) to service_role;
+
+revoke execute on function public.hk_lever_unlock_at(p timestamp with time zone) from public, anon, authenticated;
+grant execute on function public.hk_lever_unlock_at(p timestamp with time zone) to public;
+grant execute on function public.hk_lever_unlock_at(p timestamp with time zone) to anon;
+grant execute on function public.hk_lever_unlock_at(p timestamp with time zone) to authenticated;
+grant execute on function public.hk_lever_unlock_at(p timestamp with time zone) to service_role;
+
+revoke execute on function public.hk_locked_lessons() from public, anon, authenticated;
+grant execute on function public.hk_locked_lessons() to public;
+grant execute on function public.hk_locked_lessons() to anon;
+grant execute on function public.hk_locked_lessons() to authenticated;
+grant execute on function public.hk_locked_lessons() to service_role;
+
+revoke execute on function public.hk_melt_lesson(p_section text, p_id text) from public, anon, authenticated;
+grant execute on function public.hk_melt_lesson(p_section text, p_id text) to public;
+grant execute on function public.hk_melt_lesson(p_section text, p_id text) to anon;
+grant execute on function public.hk_melt_lesson(p_section text, p_id text) to authenticated;
+grant execute on function public.hk_melt_lesson(p_section text, p_id text) to service_role;
+
+revoke execute on function public.hk_streak_deadline(p timestamp with time zone, span interval) from public, anon, authenticated;
+grant execute on function public.hk_streak_deadline(p timestamp with time zone, span interval) to service_role;
+
+revoke execute on function public.hk_vault_top() from public, anon, authenticated;
+grant execute on function public.hk_vault_top() to authenticated;
+grant execute on function public.hk_vault_top() to service_role;
+
+revoke execute on function public.is_admin() from public, anon, authenticated;
+grant execute on function public.is_admin() to public;
+grant execute on function public.is_admin() to authenticated;
+grant execute on function public.is_admin() to service_role;
+
+revoke execute on function public.set_active_session_id(new_session_id text) from public, anon, authenticated;
+grant execute on function public.set_active_session_id(new_session_id text) to authenticated;
+grant execute on function public.set_active_session_id(new_session_id text) to service_role;
+
+revoke execute on function public.touch_login_streak() from public, anon, authenticated;
+grant execute on function public.touch_login_streak() to public;
+grant execute on function public.touch_login_streak() to anon;
+grant execute on function public.touch_login_streak() to authenticated;
+grant execute on function public.touch_login_streak() to service_role;
+
+CREATE TRIGGER hk_comment_identity BEFORE INSERT ON public.comments FOR EACH ROW EXECUTE FUNCTION hk_comment_identity();
+
 CREATE TRIGGER hk_count_lever_pull BEFORE INSERT OR UPDATE ON public.daily_wheel_spins FOR EACH ROW EXECUTE FUNCTION hk_count_lever_pull();
 
 create policy "admin manages bot knowledge" on public.bot_knowledge_items as PERMISSIVE for ALL to public using (is_admin()) with check (is_admin());
@@ -947,7 +1120,7 @@ create policy "admin reads all comments" on public.comments as PERMISSIVE for SE
 
 create policy "admin updates comments" on public.comments as PERMISSIVE for UPDATE to public using (is_admin()) with check (is_admin());
 
-create policy "insert own comment" on public.comments as PERMISSIVE for INSERT to public with check (((( SELECT auth.uid() AS uid) = user_id) AND (status = 'pending'::text) AND (EXISTS ( SELECT 1
+create policy "insert own comment" on public.comments as PERMISSIVE for INSERT to public with check (((( SELECT auth.uid() AS uid) = user_id) AND (status = ANY (ARRAY['pending'::text, 'approved'::text])) AND (EXISTS ( SELECT 1
    FROM profiles p
   WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND p.permission_vault)))));
 
@@ -1032,6 +1205,12 @@ create policy "student reads own journal items" on public.journal_saved_items as
 
 create policy "melts read own or admin" on public.lesson_melts as PERMISSIVE for SELECT to public using (((user_id = auth.uid()) OR hk_is_admin()));
 
+create policy "change own rating" on public.lesson_ratings as PERMISSIVE for UPDATE to authenticated using ((( SELECT auth.uid() AS uid) = user_id)) with check (((( SELECT auth.uid() AS uid) = user_id) AND (is_admin() OR has_section_permission('vault'::text))));
+
+create policy "rate as self" on public.lesson_ratings as PERMISSIVE for INSERT to authenticated with check (((( SELECT auth.uid() AS uid) = user_id) AND (is_admin() OR has_section_permission('vault'::text))));
+
+create policy "read own rating or master" on public.lesson_ratings as PERMISSIVE for SELECT to authenticated using (((( SELECT auth.uid() AS uid) = user_id) OR ( SELECT is_admin() AS is_admin)));
+
 create policy "admin reads all login events" on public.login_events as PERMISSIVE for SELECT to public using (is_admin());
 
 create policy "streak read own or admin" on public.login_streaks as PERMISSIVE for SELECT to public using (((user_id = auth.uid()) OR hk_is_admin()));
@@ -1050,17 +1229,23 @@ create policy "admin deletes bot knowledge files" on storage.objects as PERMISSI
 
 create policy "admin deletes focus attachments" on storage.objects as PERMISSIVE for DELETE to public using (((bucket_id = 'focus-attachments'::text) AND is_admin()));
 
+create policy "admin deletes lesson thumbs" on storage.objects as PERMISSIVE for DELETE to public using (((bucket_id = 'lesson-thumbs'::text) AND is_admin()));
+
 create policy "admin deletes trail media" on storage.objects as PERMISSIVE for DELETE to public using (((bucket_id = 'trail-media'::text) AND is_admin()));
 
 create policy "admin reads bot knowledge files" on storage.objects as PERMISSIVE for SELECT to public using (((bucket_id = 'bot-knowledge'::text) AND is_admin()));
 
 create policy "admin reads focus attachments" on storage.objects as PERMISSIVE for SELECT to public using (((bucket_id = 'focus-attachments'::text) AND is_admin()));
 
+create policy "admin updates lesson thumbs" on storage.objects as PERMISSIVE for UPDATE to public using (((bucket_id = 'lesson-thumbs'::text) AND is_admin()));
+
 create policy "admin updates trail media" on storage.objects as PERMISSIVE for UPDATE to public using (((bucket_id = 'trail-media'::text) AND is_admin()));
 
 create policy "admin uploads bot knowledge files" on storage.objects as PERMISSIVE for INSERT to public with check (((bucket_id = 'bot-knowledge'::text) AND is_admin()));
 
 create policy "admin uploads focus attachments" on storage.objects as PERMISSIVE for INSERT to public with check (((bucket_id = 'focus-attachments'::text) AND is_admin()));
+
+create policy "admin uploads lesson thumbs" on storage.objects as PERMISSIVE for INSERT to public with check (((bucket_id = 'lesson-thumbs'::text) AND is_admin()));
 
 create policy "admin uploads trail media" on storage.objects as PERMISSIVE for INSERT to public with check (((bucket_id = 'trail-media'::text) AND is_admin()));
 
@@ -1191,78 +1376,10 @@ create policy "vault topics readable with permission" on public.vault_topics as 
    FROM profiles p
   WHERE ((p.id = auth.uid()) AND p.permission_vault)))));
 
--- storage bucket: bot-knowledge public=false
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('bot-knowledge','bot-knowledge',false,null,null) on conflict (id) do nothing;
 
--- storage bucket: focus-attachments public=false
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('focus-attachments','focus-attachments',false,null,null) on conflict (id) do nothing;
 
--- storage bucket: trail-media public=false
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('lesson-thumbs','lesson-thumbs',true,1048576,'{image/webp,image/jpeg,image/png}'::text[]) on conflict (id) do nothing;
 
--- ===== supabase-comments-ratings.sql (2027-01-02) =====
--- תגובות בלי אישור + דירוג יהלומים לשיעורי הכספת. תוספות בלבד.
-
--- 1. A comment may now go up right away ('approved'); 'pending' stays valid
---    for older open tabs.
-drop policy if exists "insert own comment" on public.comments;
-create policy "insert own comment" on public.comments for insert
-  with check (
-    (select auth.uid()) = user_id
-    and status in ('pending', 'approved')
-    and exists (select 1 from profiles p where p.id = (select auth.uid()) and p.permission_vault)
-  );
-
--- 2. With no approval step, the name and the time come from the server, so
---    nobody can post under someone else's name.
-create or replace function public.hk_comment_identity()
-returns trigger language plpgsql security definer set search_path to 'public' as $$
-begin
-  if auth.uid() is not null then
-    select coalesce(nullif(split_part(btrim(p.full_name), ' ', 1), ''), new.display_name)
-      into new.display_name from profiles p where p.id = new.user_id;
-    new.created_at := now();
-  end if;
-  if new.reply_to is not null and not exists (select 1 from comments c where c.id = new.reply_to and c.lesson_id = new.lesson_id) then
-    new.reply_to := null;
-  end if;
-  return new;
-end $$;
-revoke execute on function public.hk_comment_identity() from public, anon, authenticated;
-drop trigger if exists hk_comment_identity on public.comments;
-create trigger hk_comment_identity before insert on public.comments
-  for each row execute function public.hk_comment_identity();
-
--- 3. Diamond rating: one row per user per lesson. Each user sees only their
---    own; the master sees all.
-create table if not exists public.lesson_ratings (
-  user_id uuid not null references auth.users(id) on delete cascade,
-  lesson_id text not null references public.vault_lessons(id) on delete cascade,
-  rating smallint not null check (rating between 1 and 5),
-  updated_at timestamptz not null default now(),
-  primary key (user_id, lesson_id)
-);
-create index if not exists lesson_ratings_lesson_idx on public.lesson_ratings (lesson_id);
-alter table public.lesson_ratings enable row level security;
-revoke all on public.lesson_ratings from anon;
-grant select, insert, update on public.lesson_ratings to authenticated;
-drop policy if exists "read own rating or master" on public.lesson_ratings;
-create policy "read own rating or master" on public.lesson_ratings for select to authenticated
-  using ((select auth.uid()) = user_id or (select is_admin()));
-drop policy if exists "rate as self" on public.lesson_ratings;
-create policy "rate as self" on public.lesson_ratings for insert to authenticated
-  with check ((select auth.uid()) = user_id and (is_admin() or has_section_permission('vault')));
-drop policy if exists "change own rating" on public.lesson_ratings;
-create policy "change own rating" on public.lesson_ratings for update to authenticated
-  using ((select auth.uid()) = user_id)
-  with check ((select auth.uid()) = user_id and (is_admin() or has_section_permission('vault')));
-
--- 4. Replies: which comment this one answers (same lesson only).
-alter table public.comments add column if not exists reply_to uuid references public.comments(id) on delete set null;
-create index if not exists comments_reply_to_idx on public.comments (reply_to);
-
--- 5. Students see only a lesson's average, never how many people voted.
-create or replace function public.hk_lesson_rating(p_lesson text)
-returns numeric language sql stable security definer set search_path to 'public' as $$
-  select round(avg(r.rating), 2) from lesson_ratings r
-   where r.lesson_id = p_lesson and (hk_is_admin() or has_section_permission('vault'));
-$$;
-revoke execute on function public.hk_lesson_rating(text) from public, anon;
-grant execute on function public.hk_lesson_rating(text) to authenticated;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('trail-media','trail-media',false,52428800,null) on conflict (id) do nothing;

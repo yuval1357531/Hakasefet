@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><script>
+// Runs the REAL dashboard against a made-up server in the page (no login, no
+// real data), with a phone-like delay. ?role=admin|user &ms=250 #/route
+const q=new URLSearchParams(location.search),MS=+(q.get('ms')||250),ADMIN=q.get('role')==='admin',UID='11111111-1111-4111-8111-111111111111';
+(async()=>{
+ const src=await (await fetch('/dashboard.html')).text();
+ const boot=`<base href="/"><script>(${function(MS,ADMIN,UID){
+  const now=Date.now(),iso=(d)=>new Date(now-d*864e5).toISOString();
+  const T=window.DB={
+   sections:[['vault','פורטל תוכן הכספת'],['survivalToFreedom','מהישרדות לחופש'],['jauriusBot',"ג'אוריוס"],['personalGuidance','ליווי אישי']].map(([id,title],i)=>({id,title,description:'',is_active:true,order:i})),
+   vault_lessons:Array.from({length:60},(_,i)=>({id:'l'+i,title:i?`שיעור ${i} - נושא לדוגמה מספר ${i}`:'מבוא ללמידה- חובה',description:'תיאור קצר',embed_url:'',order:i,is_active:true,thumb_url:i%3?'':'/assets/lesson-thumbs/lesson-13.webp',created_at:iso(9)})),
+   comments:[['l1','אריאל','❤️',6],['l1','רונן','תודה רבה על השיעור, אני מתחיל להרגיש את הדברים',3],['l4','דניאל','שיעור חזק',1]].map(([lesson_id,display_name,text,d],i)=>({id:'c'+i,lesson_id,user_id:'u'+i,display_name,text,status:'approved',created_at:iso(d)})),
+   lesson_ratings:[{user_id:'x1',lesson_id:'l1',rating:5},{user_id:'x2',lesson_id:'l1',rating:5},{user_id:'x3',lesson_id:'l1',rating:5},{user_id:'x4',lesson_id:'l1',rating:4}],
+   progress:[],profiles:[{id:UID,full_name:'בודק כהן',username:'t',is_admin:ADMIN,status:'active',permission_vault:true}],
+   student_focus_items:[{id:'f1',student_id:UID,type:'pinned',title:'עדכון מיובל',text:'ברוכים הבאים',status:'open',broadcast_id:'b1',created_at:iso(2)}]};
+  window.LOG=[];addEventListener('click',(e)=>{const a=e.target.closest&&e.target.closest('a[href^="#/"]');if(a){e.preventDefault();location.hash=a.getAttribute('href');}},true);const real=window.fetch.bind(window);
+  window.fetch=async(u,i={})=>{u=String(u.url||u);if(u.startsWith('/api/'))return new Response('{}');if(!u.includes('supabase.co'))return real(u,i);
+   const U=new URL(u),m=(i.method||'GET').toUpperCase(),t=U.pathname.split('/').pop();LOG.push([m,t,Math.round(performance.now())]);await new Promise(r=>setTimeout(r,MS));
+   const J=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json'}});
+   if(U.pathname.includes('/auth/'))return J({});if(t==='hk_lesson_rating'){const x=(T.lesson_ratings||[]).filter(r=>r.lesson_id===JSON.parse(i.body).p_lesson);return J(x.length?Math.round(x.reduce((a,r)=>a+r.rating,0)/x.length*100)/100:null);}if(U.pathname.includes('/rpc/'))return J(t==='hk_vault_top'?['l1','l2','l3','l4','l5','l6','l7','l8']:[]);
+   const one=(new Headers(i.headers).get('accept')||'').includes('object');T[t]=T[t]||[];
+   const f=[...U.searchParams].filter(([k])=>!['select','order','limit','on_conflict','columns'].includes(k));
+   if(t==='lesson_ratings'&&m==='GET'&&!ADMIN)f.push(['user_id','eq.'+UID]);const hit=(r)=>f.every(([k,v])=>{const[,op,x]=v.match(/^(\w+)\.(.*)$/)||[];return op==='eq'?String(r[k])===x:op==='neq'?String(r[k])!==x:true;});
+   if(m==='GET'){let d=T[t].filter(hit).map(r=>({...r}));if(t==='comments'&&u.includes('vault_lessons'))d=d.reverse().map(r=>({...r,vault_lessons:{title:T.vault_lessons.find(l=>l.id===r.lesson_id).title}}));return one?(d[0]?J(d[0]):J({code:'PGRST116'},406)):J(d);}
+   if(m==='DELETE'){T[t]=T[t].filter(r=>!hit(r));return new Response(null,{status:204});}
+   if(m==='PATCH'){const h=T[t].filter(hit);h.forEach(r=>Object.assign(r,JSON.parse(i.body)));return J(one?h[0]:h);}
+   const rows=[].concat(JSON.parse(i.body)).map(b=>{const k=U.searchParams.get('on_conflict');const ex=k&&T[t].find(r=>k.split(',').every(c=>r[c]===b[c]));if(ex)return Object.assign(ex,b);const n={id:'n'+Math.random(),created_at:new Date().toISOString(),is_completed:false,...b};T[t].push(n);return n;});return J(one?rows[0]:rows,201);};
+ }})(${MS},${ADMIN},'${UID}')<\/script>`;
+ const perms={vault:true,survivalToFreedom:true,jauriusBot:false,personalGuidance:false};
+ sessionStorage.setItem('vault_session',JSON.stringify({id:UID,username:'t',fullName:'בודק כהן',role:ADMIN?'admin':'user',permissions:perms}));
+ document.open();document.write(src.replace('<head>','<head>'+boot));document.close();
+})();
+</script>
