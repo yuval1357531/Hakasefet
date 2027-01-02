@@ -27,6 +27,8 @@
 import { vaultFilmsHTML, mountVaultFilms, weeklyPicks, shuffled } from '../vaultFilms.js';
 import { vaultStore } from '../data/vaultStore.js';
 import { commentsStore } from '../data/commentsStore.js';
+import { ratingsStore } from '../data/ratingsStore.js';
+import { ratingHTML, wireRating, chatHTML, wireChat } from '../lessonFeedback.js';
 import { progressStore } from '../data/progressStore.js';
 import { contentStore } from '../data/contentStore.js';
 import { journalStore } from '../data/journalStore.js';
@@ -70,8 +72,6 @@ import {
   wireUnlockForms,
 } from '../lessonUnlock.js';
 
-const STATUS_LABELS = { pending: 'ממתין', approved: 'מאושר', hidden: 'מוסתר' };
-const STATUS_BADGE = { pending: '', approved: 'badge-active', hidden: 'badge-blocked' };
 
 // Random order / focused frame of the Netflix films (see vaultFilms.js).
 const filmState = { order: {}, pos: {}, tab: '', returnTo: null };
@@ -116,6 +116,35 @@ function embedHTML(embedUrl) {
     <div class="embed-frame">
       <iframe src="${escapeAttr(embedUrl)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe>
     </div>`;
+}
+
+// Everything the portal reads when it opens -- called quietly in advance from
+// the personal page so the first tap on הכספת is instant too.
+export function preloadVaultHome(session) {
+  const editMode = auth.isEditMode();
+  return Promise.all([
+    contentStore.sections.getById('vault'),
+    editMode ? vaultStore.lessons.getAll() : vaultStore.lessons.getActive(),
+    progressStore.getForUser(session.id),
+    commentsStore.getApprovedAll(),
+    editMode ? vaultStore.highlights.getAll() : vaultStore.highlights.getActive(),
+    vaultStore.topics.getAll(),
+    vaultStore.groups.getAll(),
+    editMode ? [] : fetchLockedLessons('vault'),
+    editMode ? [] : vaultStore.lessons.getTop(),
+  ]);
+}
+
+// A lesson's own reads, started the moment it is tapped instead of after the
+// lesson itself was looked up -- one wait instead of two.
+export function preloadVaultLesson(session, lessonId) {
+  return Promise.all([
+    progressStore.getForLesson(session.id, lessonId),
+    commentsStore.getByLessonId(lessonId),
+    ratingsStore.getForLesson(lessonId),
+    ratingsStore.getAverage(lessonId),
+    journalStore.getSavedKeys(session.id),
+  ]);
 }
 
 export async function mountVaultHome(container, section, session) {
@@ -786,18 +815,25 @@ export async function mountVaultLesson(container, section, lesson, session) {
   let freshLesson = lesson;
   let highlights = [];
   let journalSavedKeys = new Set();
+  let ratings = [];
+  let average = null;
+  let rateOpen = false;
 
   async function loadData() {
     const editMode = auth.isEditMode();
-    const [r, c, freshLessonRaw, hl, savedKeys] = await Promise.all([
+    const [r, c, freshLessonRaw, hl, savedKeys, rt, av] = await Promise.all([
       progressStore.getForLesson(session.id, lesson.id),
       commentsStore.getByLessonId(lesson.id),
       vaultStore.lessons.getById(lesson.id),
       editMode ? vaultStore.highlights.getAll() : vaultStore.highlights.getActive(),
       journalStore.getSavedKeys(session.id),
+      ratingsStore.getForLesson(lesson.id),
+      ratingsStore.getAverage(lesson.id),
     ]);
     record = r;
-    comments = c;
+    ratings = rt;
+    average = av;
+    comments = c.filter((x) => x.status !== 'hidden');
     freshLesson = freshLessonRaw || lesson;
     highlights = hl;
     journalSavedKeys = savedKeys;
@@ -811,19 +847,6 @@ export async function mountVaultLesson(container, section, lesson, session) {
     // filtered to this lesson id; editing here never touches any other
     // lesson's links (see wireTrailManager in insightsTicker.js).
     const trailItems = trailNotesForLesson(highlights, freshLesson.id);
-    const approvedComments = comments.filter((c) => c.status === 'approved');
-
-    const commentsHTML = approvedComments.length
-      ? approvedComments
-          .map(
-            (c) => `
-        <div class="comment-item">
-          <span class="comment-author">${escapeHtml(c.displayName)}</span>
-          <p class="comment-text">${escapeHtml(c.text)}</p>
-        </div>`
-          )
-          .join('')
-      : '<p class="placeholder-desc">אין עדיין תגובות מאושרות לשיעור זה.</p>';
 
     const titleHTML = editMode ? editableField(freshLesson.id, 'title', freshLesson.title) : escapeHtml(freshLesson.title);
     const descriptionMode = freshLesson.descriptionMode === 'popup' ? 'popup' : 'inline';
@@ -881,13 +904,6 @@ export async function mountVaultLesson(container, section, lesson, session) {
       </div>`
       : '';
 
-    const commentModerationHTML = editMode
-      ? accordionHTML('comment-moderation', 'ניהול תגובות לשיעור', moderationHTML(comments), {
-          isOpen: openAccordions.has('comment-moderation'),
-          badgeCount: comments.filter((c) => c.status === 'pending').length,
-        })
-      : '';
-
     const trailNotesBlockHTML = trailNotesHTML(trailItems, { lessonId: freshLesson.id, savedKeys: journalSavedKeys });
     const trailManagerBlockHTML = editMode
       ? accordionHTML(
@@ -932,23 +948,15 @@ export async function mountVaultLesson(container, section, lesson, session) {
           ${hintHTML}
           ${descModeRowHTML}
           ${showInlineDesc ? `<p class="lesson-text">${descHTML}</p>` : ''}
-          <button type="button" class="watch-btn ${isCompleted ? 'completed' : ''}" id="watchedBtn">
-            ${isCompleted ? 'צפית בשיעור ✓ (לחיצה לביטול)' : 'צפיתי בשיעור'}
-          </button>
+          <div class="watch-row">
+            <button type="button" class="watch-btn ${isCompleted ? 'completed' : ''}" id="watchedBtn"${isCompleted ? ' title="לחיצה נוספת מבטלת"' : ''}>
+              ${isCompleted ? 'צפית בשיעור ✓' : 'צפיתי בשיעור'}
+            </button>
+            ${ratingHTML({ ratings, average, userId: session.id, enabled: isCompleted, open: rateOpen, showSummary: editMode })}
+          </div>
         </div>
 
-        <div class="panel-card comments-panel">
-          <h2 class="form-title">תגובות</h2>
-          <div class="comment-list">${commentsHTML}</div>
-          <form id="commentForm" class="comment-form-compact" novalidate>
-            <textarea id="commentText" rows="2" placeholder="כתבו תגובה..."></textarea>
-            <div class="error-msg" id="commentError" role="alert"></div>
-            <div class="comment-status" id="commentStatus"></div>
-            <button type="submit" class="btn-gold small">שלח הערה</button>
-          </form>
-        </div>
-
-        ${commentModerationHTML}
+        ${chatHTML(comments, { canDelete: editMode })}
       </div>
       ${popupHTML}`;
 
@@ -958,6 +966,8 @@ export async function mountVaultLesson(container, section, lesson, session) {
     container.querySelector('#watchedBtn').addEventListener('click', async () => {
       await progressStore.toggleCompleted(session.id, lesson.id);
       record = await progressStore.getForLesson(session.id, lesson.id);
+      // right after "watched" the diamonds are already open, once
+      rateOpen = !!(record && record.isCompleted) && !ratings.some((x) => x.userId === session.id);
       paint();
     });
 
@@ -1003,34 +1013,33 @@ export async function mountVaultLesson(container, section, lesson, session) {
       });
     }
 
-    const form = container.querySelector('#commentForm');
-    const errorEl = container.querySelector('#commentError');
-    const statusEl = container.querySelector('#commentStatus');
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const textarea = container.querySelector('#commentText');
-      const text = textarea.value.trim();
-
-      errorEl.textContent = '';
-      errorEl.classList.remove('show');
-
-      if (!text) {
-        errorEl.textContent = 'יש לכתוב הערה לפני השליחה.';
-        errorEl.classList.add('show');
-        return;
-      }
-
-      const created = await commentsStore.create({
-        lessonId: lesson.id,
-        userId: session.id,
-        displayName: firstName(session.fullName || session.username),
-        text,
-      });
-      if (created) comments.push(created);
-
-      textarea.value = '';
-      statusEl.textContent = 'ההערה נשלחה וממתינה לאישור';
+    wireRating(container, {
+      getState: () => ({ ratings, average }),
+      userId: session.id,
+      showSummary: editMode,
+      setOpen: (v) => { rateOpen = v; },
+      save: async (rating) => {
+        const ok = await ratingsStore.set(session.id, lesson.id, rating);
+        if (ok) {
+          ratings = [...ratings.filter((x) => x.userId !== session.id), { userId: session.id, rating }];
+          average = (await ratingsStore.getAverage(lesson.id)) ?? rating;
+        }
+        return ok;
+      },
+    });
+    wireChat(container, {
+      comments,
+      canDelete: editMode,
+      send: (text, replyTo) =>
+        commentsStore.create({
+          lessonId: lesson.id,
+          userId: session.id,
+          displayName: firstName(session.fullName || session.username),
+          text,
+          replyTo,
+        }),
+      remove: (id) => commentsStore.remove(id),
+      reload: async () => (await commentsStore.getByLessonId(lesson.id)).filter((x) => x.status !== 'hidden'),
     });
 
     wireEditableFields(container, {
@@ -1040,7 +1049,6 @@ export async function mountVaultLesson(container, section, lesson, session) {
       },
       rerender: paint,
     });
-    wireModeration(container, { comments, rerender: paint });
     wireTrailManager(container, {
       store: vaultStore,
       lessonId: freshLesson.id,
@@ -1093,58 +1101,4 @@ export async function mountVaultLesson(container, section, lesson, session) {
   progressStore.recordVisit(session.id, lesson.id);
   await loadData();
   paint();
-}
-
-// Pure/sync -- `comments` is the caller's already-fetched full list (every
-// status, master-only).
-function moderationHTML(comments) {
-  const rows = comments
-    .map(
-      (c) => `
-      <tr data-id="${c.id}">
-        <td>${escapeHtml(c.displayName)}</td>
-        <td>${escapeHtml(c.text)}</td>
-        <td><span class="badge ${STATUS_BADGE[c.status]}">${STATUS_LABELS[c.status]}</span></td>
-        <td class="actions-cell">
-          ${c.status !== 'approved' ? '<button type="button" class="btn-ghost small" data-comment-action="approve">אישור</button>' : ''}
-          ${c.status !== 'hidden' ? '<button type="button" class="btn-ghost small" data-comment-action="hide">הסתרה</button>' : ''}
-          <button type="button" class="btn-ghost small danger" data-comment-action="delete">מחיקה</button>
-        </td>
-      </tr>`
-    )
-    .join('');
-
-  return `
-    <div class="table-scroll">
-      <table class="users-table">
-        <thead><tr><th>משתמש</th><th>הערה</th><th>סטטוס</th><th>פעולות</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="4">אין עדיין הערות לשיעור זה.</td></tr>'}</tbody>
-      </table>
-    </div>`;
-}
-
-// `comments` is the caller's own local array, patched in place -- see the
-// note on wireHighlightsManager in insightsTicker.js for why.
-function wireModeration(container, { comments, rerender }) {
-  function patch(id, updated) {
-    if (!updated) return;
-    const idx = comments.findIndex((c) => c.id === id);
-    if (idx !== -1) comments[idx] = updated;
-  }
-
-  container.querySelectorAll('[data-comment-action]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const id = btn.closest('tr').dataset.id;
-      const action = btn.dataset.commentAction;
-      if (action === 'approve') patch(id, await commentsStore.approve(id));
-      else if (action === 'hide') patch(id, await commentsStore.hide(id));
-      else if (action === 'delete') {
-        if (!window.confirm('למחוק את ההערה?')) return;
-        await commentsStore.remove(id);
-        const idx = comments.findIndex((c) => c.id === id);
-        if (idx !== -1) comments.splice(idx, 1);
-      }
-      await rerender();
-    });
-  });
 }

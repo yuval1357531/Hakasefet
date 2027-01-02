@@ -10,6 +10,9 @@ import { initGlobalLoader, withGlobalLoader, isHeavyRoute } from './loader.js';
 import { initHelpTips, helpTipHTML, isHelpDismissed } from './helpTip.js';
 import { initStreakWarning } from './streakWarning.js';
 import { initFocusMode } from './focusMode.js';
+import { beginServe, endServe, revalidateServed } from './dataCache.js';
+import { preloadVaultHome, preloadVaultLesson } from './pages/vaultSection.js';
+import { studentPageHTML } from './pages/personalArea.js';
 
 // Minimal "?" help layer (see helpTip.js) -- one global listener for every
 // tip on every page, installed once here regardless of which section is
@@ -306,7 +309,67 @@ async function init(session) {
     pageEnterTimer = setTimeout(() => content.classList.remove('page-enter'), 400);
   }
 
+  // --- Instant screens (see js/dataCache.js) ---------------------------
+  // While a screen opens, its reads are answered from memory when possible;
+  // then the same reads run again quietly, and only if something changed --
+  // and the user hasn't touched the page yet -- the screen is repainted.
+  let navId = 0;
+  let settledId = 0;
+  let currentHash = null;
+  let touched = false;
+  let serveTimer = null;
+  const scrollByScreen = new Map();
+  // The page scrolls on <body> here, on the window in some browsers.
+  const getScroll = () => Math.max(window.scrollY, document.body.scrollTop);
+  const setScroll = (y) => { window.scrollTo(0, y); document.body.scrollTop = y; };
+  const isScreenHome = (hash) => hash.replace(/^#\/?/, '').split('/').filter(Boolean).length <= 1;
+  const touch = () => { touched = true; clearTimeout(serveTimer); endServe(); };
+  ['pointerdown', 'keydown', 'wheel', 'input'].forEach((t) =>
+    window.addEventListener(t, touch, { capture: true, passive: true })
+  );
+
+  // Which side the new screen glides in from: the menu order, right to left.
+  function enterSide(from, to) {
+    if (from === null || !isScreenHome(from) || !isScreenHome(to)) return '';
+    const order = ['me', ...visibleSections.map((s) => s.id)];
+    const a = order.indexOf(activeIdFromHash(from));
+    const b = order.indexOf(activeIdFromHash(to));
+    if (a === -1 || b === -1 || a === b) return '';
+    return b > a ? 'next' : 'prev';
+  }
+
+  async function refreshInBackground(id, hash) {
+    const changed = await revalidateServed().catch(() => false);
+    if (!changed || id !== navId) return;
+    if (hash.split('/').includes('lesson')) {
+      window.dispatchEvent(new Event('hk:fresh')); // never repaint a lesson: its video may be playing
+      return;
+    }
+    if (touched || content.querySelector('[class*="overlay"]:not([hidden])')) return;
+    const y = getScroll();
+    beginServe();
+    try { await renderRoute(content, hash); } finally { endServe(); }
+    if (id === navId) setScroll(y);
+  }
+
+  // The next likely screen is read ahead, once, when the phone is idle.
+  let warmed = false;
+  function warmUp() {
+    if (warmed || (navigator.connection && navigator.connection.saveData)) return;
+    warmed = true;
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
+    setTimeout(() => idle(() => {
+      const active = activeIdFromHash(window.location.hash);
+      if (active !== 'vault' && auth.hasAccess('vault')) preloadVaultHome(session).catch(() => {});
+      if (active !== 'me' && session.role !== 'admin') studentPageHTML(session, {}).catch(() => {});
+    }), 1200);
+  }
+
   async function handleRoute() {
+    const id = ++navId;
+    const from = currentHash;
+    if (from !== null && isScreenHome(from)) scrollByScreen.set(activeIdFromHash(from), getScroll());
+    touched = false;
     // Lesson view: freezes the shell's decorative animations (see
     // body.lesson-view in dashboard.css); cleared on any other route.
     document.body.classList.toggle('lesson-view', window.location.hash.split('/').includes('lesson'));
@@ -317,12 +380,36 @@ async function init(session) {
     if (activeIdFromHash(window.location.hash) === 'personalGuidance') markPgNewSeen();
     if (isMobile()) closeSidebar();
     const hash = window.location.hash;
-    const result = isHeavyRoute(hash)
-      ? await withGlobalLoader(() => renderRoute(content, hash))
-      : await renderRoute(content, hash);
+    currentHash = hash;
+    clearTimeout(serveTimer);
+    beginServe();
+    const tapped = hash.match(/^#\/vault\/lesson\/([^/]+)$/);
+    if (tapped && auth.hasAccess('vault')) preloadVaultLesson(session, tapped[1]).catch(() => {});
+    let result;
+    try {
+      result = isHeavyRoute(hash)
+        ? await withGlobalLoader(() => renderRoute(content, hash))
+        : await renderRoute(content, hash);
+    } catch (err) {
+      endServe();
+      throw err;
+    }
+    if (id !== navId) {
+      // A slower, older tap finished after a newer one: put the newer back.
+      if (settledId === navId) handleRoute();
+      return;
+    }
+    settledId = id;
     setActive(result.activeId);
+    content.dataset.enter = enterSide(from, hash);
     playPageEnter();
-    content.scrollTop = 0;
+    if (from !== hash) setScroll((from !== null && isScreenHome(hash) && scrollByScreen.get(activeIdFromHash(hash))) || 0);
+    // Small pieces that load right after the screen may still come from memory.
+    serveTimer = setTimeout(() => {
+      endServe();
+      refreshInBackground(id, hash);
+    }, 700);
+    warmUp();
     // Refreshes nav labels (a section title may have just been renamed
     // in edit mode) in the background -- never blocks the click-to-
     // content responsiveness above on a second network round trip.

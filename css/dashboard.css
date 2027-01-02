@@ -2082,7 +2082,15 @@ body[data-active-section="personalGuidance"] .sidebar-title.gold-title {
 .content-area.page-enter > *:not([class*="overlay"]) {
   animation: rise 0.32s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
+/* Between the main screens the new one glides in from its side of the menu
+   (opacity + transform only, so the phone's GPU does all the work). */
+.content-area.page-enter { overflow-x: clip; }
+.content-area.page-enter[data-enter="next"] > *:not([class*="overlay"]) { animation: screen-next 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.content-area.page-enter[data-enter="prev"] > *:not([class*="overlay"]) { animation: screen-prev 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+@keyframes screen-next { from { opacity: 0; transform: translateX(-34px); } }
+@keyframes screen-prev { from { opacity: 0; transform: translateX(34px); } }
 @media (prefers-reduced-motion: reduce) {
+  .content-area.page-enter[data-enter] > *:not([class*="overlay"]) { animation: none; }
   .content-area.page-enter > * { animation: none; }
 }
 /* Same per-section recolour hook as --wall-hue-shift above, extended to
@@ -3888,6 +3896,66 @@ textarea.editable-input { display: block; resize: vertical; }
   box-shadow: inset 0 1px 0 rgba(200, 220, 255, 0.06);
 }
 .watch-btn.completed:hover { animation: none; filter: brightness(1.12); }
+
+.watch-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; }
+
+/* "דרג את השיעור": plain words over the lesson's average in diamonds; a tap
+   turns the same five diamonds into the user's own choice */
+.lesson-rate { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 44px; }
+.rate-open { background: none; border: 0; padding: 4px 3px; font: 600 14px var(--font-body); color: var(--crystal-ice); cursor: pointer; }
+.rate-open:disabled { opacity: 0.45; cursor: default; }
+.rate-gems { display: none; }
+.lesson-rate.has-average .rate-gems, .lesson-rate.is-picking .rate-gems { display: flex; }
+.gem { position: relative; width: 38px; height: 40px; padding: 6px 5px; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.lesson-rate:not(.is-picking) .gem { width: 30px; height: 30px; padding: 3px; }
+.gem-off, .gem-lit { display: block; }
+.gem-lit { position: absolute; inset: 0; padding: inherit; clip-path: inset(0 0 0 calc((1 - var(--fill, 0)) * 100%)); }
+.gem img { display: block; width: 100%; height: auto; border-radius: 50%; }
+.gem-off img { opacity: 0.3; filter: grayscale(0.7) brightness(0.6); }
+@media (max-width: 480px) {
+  .watch-row { gap: 10px 14px; }
+  .watch-row .watch-btn { padding: 12px 16px; }
+  .gem { width: 34px; height: 40px; padding: 7px 4px; }
+}
+.gem:focus-visible, .rate-open:focus-visible, .chat-send:focus-visible { outline: 2px solid #8fc8ff; outline-offset: 2px; border-radius: 6px; }
+.just-rated .gem-lit { animation: gem-pop 0.36s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.just-rated .gem:nth-child(2) .gem-lit { animation-delay: 0.04s; }
+.just-rated .gem:nth-child(3) .gem-lit { animation-delay: 0.08s; }
+.just-rated .gem:nth-child(4) .gem-lit { animation-delay: 0.12s; }
+.just-rated .gem:nth-child(5) .gem-lit { animation-delay: 0.16s; }
+@keyframes gem-pop { from { transform: scale(0.7); } 55% { transform: scale(1.14); } }
+.rate-summary { font-size: 12.5px; color: var(--text-muted, #97a5b8); }
+
+/* The lesson chat: messages and the writing field in one box */
+.admin-page .lesson-chat { padding: 6px 18px 12px; margin-bottom: 14px; }
+.chat-list { max-height: 340px; overflow-y: auto; overscroll-behavior: contain; }
+.chat-msg { position: relative; padding: 11px 0; border-bottom: 1px solid rgba(99, 171, 255, 0.09); font-size: 14.5px; line-height: 1.55; }
+.chat-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.chat-name { display: block; font-size: 12.5px; font-weight: 700; color: var(--gold-light); }
+.chat-text { color: var(--text-main); white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-msg { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chat-actions { display: flex; gap: 6px; margin: -11px 0; }
+.chat-reply, .chat-delete { min-height: 40px; padding: 0 6px; border: 0; background: none; font: 700 13.5px var(--font-body); cursor: pointer; }
+.chat-reply { color: #8fc8ff; opacity: 0; pointer-events: none; transition: opacity 0.18s ease; }
+.chat-msg.is-picked .chat-reply, .chat-reply:focus-visible { opacity: 1; pointer-events: auto; }
+@media (hover: hover) { .chat-msg:hover .chat-reply { opacity: 1; pointer-events: auto; } }
+.chat-delete { color: #e08b8b; }
+.chat-quote { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 1px 0 3px; font-size: 12.5px; color: var(--text-muted, #97a5b8); }
+.chat-replying { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: #8fc8ff; }
+.chat-replying[hidden] { display: none; }
+.chat-replying button { min-width: 40px; min-height: 36px; border: 0; background: none; color: inherit; font-size: 14px; cursor: pointer; }
+.chat-empty { margin: 0; padding: 14px 0; font-size: 14px; color: var(--text-muted, #97a5b8); }
+.chat-write { position: relative; margin-top: 8px; }
+.chat-write textarea { display: block; width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 2px 10px 58px; border: 0; background: none; color: var(--text-main); font: 400 16px/1.45 var(--font-body); resize: none; outline: none; overflow-y: auto; transition: min-height 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+.is-writing .chat-write textarea { min-height: 92px; }
+.chat-send { position: absolute; left: 0; bottom: 0; min-height: 44px; padding: 0 8px; border: 0; background: none; color: #8fc8ff; font: 700 15px var(--font-body); cursor: pointer; }
+.is-sending .chat-send { opacity: 0.45; }
+.chat-error { margin: 4px 0 0; font-size: 13px; color: #ff9c9c; }
+
+/* A new comment on the updates board */
+.personal-page-master .personal-page-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+a.board-comment { text-decoration: none; }
+.board-comment .focus-item-text { overflow-wrap: anywhere; }
 
 .lesson-hint { color: var(--gold-light); font-size: 13.5px; margin: 0 0 14px; }
 

@@ -17,6 +17,7 @@
 
 import { progressStore } from '../data/progressStore.js';
 import { focusStore } from '../data/focusStore.js';
+import { commentsStore } from '../data/commentsStore.js';
 import { usersStore } from '../data/usersStore.js';
 import { vaultStore } from '../data/vaultStore.js';
 import { freedomStore } from '../data/freedomStore.js';
@@ -385,7 +386,7 @@ function personalBoardButtonHTML(unseenCount) {
       <button type="button" class="personal-board-btn" id="boardOpenBtn">
         לוח מודעות ועדכונים${badge}
       </button>
-      ${helpTipHTML('board', 'כאן יופיעו עדכונים חשובים מהמערכת או מיובל. חלקם כלליים לכל חברי הכספת, וחלקם אישיים ומיועדים אליך. הודעות אישיות מיובל יופיעו גם ביומן האישי שלך כדי שלא תפספס אותן.')}
+      ${helpTipHTML('board', 'כאן יופיעו עדכונים חשובים מהמערכת או מיובל. חלקם כלליים לכל חברי הכספת, וחלקם אישיים ומיועדים אליך. הודעות אישיות מיובל יופיעו גם ביומן האישי שלך כדי שלא תפספס אותן. גם תגובות חדשות על שיעורים עולות לכאן, ולחיצה על תגובה פותחת את השיעור.')}
     </span>`;
 }
 
@@ -402,9 +403,32 @@ function personalModalHTML(id, title, bodyHTML, isOpen) {
     </div>`;
 }
 
-function boardModalHTML(broadcastItems, isOpen) {
-  const body = broadcastItems.length
-    ? `<div class="focus-list">${broadcastItems.map((i) => focusItemHTML(i)).join('')}</div>`
+// "תגובה חדשה על שיעור X" + the comment itself; a tap opens that lesson.
+function boardCommentHTML(c) {
+  const title = c.lessonTitle.replace(/\s+/g, ' ').trim();
+  const on = title.startsWith('שיעור') ? title : `"${title.replace(/^[-\s]+/, '')}"`;
+  return `
+    <a class="focus-item board-comment" href="#/vault/lesson/${escapeAttr(c.lessonId)}">
+      <span class="focus-item-title">תגובה חדשה על ${escapeHtml(on)}</span>
+      <p class="focus-item-text"><b>${escapeHtml(c.displayName)}:</b> ${escapeHtml(c.text)}</p>
+    </a>`;
+}
+
+// What counts as new on the board: updates, and comments written by others.
+function boardUnseen(session, broadcastItems, comments) {
+  const seenAt = boardSeenAt(session);
+  return [...broadcastItems, ...comments.filter((c) => c.userId !== session.id)].filter(
+    (i) => !seenAt || new Date(i.createdAt) > new Date(seenAt)
+  ).length;
+}
+
+function boardModalHTML(broadcastItems, comments, isOpen) {
+  const items = [
+    ...broadcastItems.map((i) => ({ at: i.createdAt, html: focusItemHTML(i) })),
+    ...comments.map((c) => ({ at: c.createdAt, html: boardCommentHTML(c) })),
+  ].sort((a, b) => new Date(b.at) - new Date(a.at));
+  const body = items.length
+    ? `<div class="focus-list">${items.map((i) => i.html).join('')}</div>`
     : '<p class="placeholder-desc" style="margin:0;">עדיין אין הודעות.</p>';
   return personalModalHTML('board', 'לוח מודעות ועדכונים', body, isOpen);
 }
@@ -455,16 +479,16 @@ function trailModalHTML(journalEntries, isOpen) {
 }
 
 export async function studentPageHTML(session, { boardModalOpen, trailModalOpen, wheelDrawerOpen, forceWheelHint = false }) {
-  const [{ html: resumeHTML, resumeLessonId }, ownEntries, focusItems, journalEntries] = await Promise.all([
+  const [{ html: resumeHTML, resumeLessonId }, ownEntries, focusItems, journalEntries, recentComments] = await Promise.all([
     resumeBannerHTML(session),
     notebookStore.getForStudent(session.id),
     focusStore.getForStudent(session.id),
     journalStore.getForStudentWithContent(session.id),
+    commentsStore.getRecent(),
   ]);
   const broadcastItems = focusItems.filter((i) => i.broadcastId);
   const personalItems = focusItems.filter((i) => !i.broadcastId);
-  const seenAt = boardSeenAt(session);
-  const unseenCount = broadcastItems.filter((i) => !seenAt || new Date(i.createdAt) > new Date(seenAt)).length;
+  const unseenCount = boardUnseen(session, broadcastItems, recentComments);
 
   return {
     html: `
@@ -482,7 +506,7 @@ export async function studentPageHTML(session, { boardModalOpen, trailModalOpen,
       </div>
       ${notebookHTML(ownEntries, personalItems)}
     </div>
-    ${boardModalHTML(broadcastItems, boardModalOpen)}
+    ${boardModalHTML(broadcastItems, recentComments, boardModalOpen)}
     ${trailModalHTML(journalEntries, trailModalOpen)}
     ${streakModalHTML()}
     ${wheelDrawerHTML(wheelDrawerOpen)}`,
@@ -779,7 +803,8 @@ function masterPageHTML(
   securityHistoryOpen,
   viewToggleHTML,
   streakRewardsBodyHTML,
-  isStreakRewardsOpen
+  isStreakRewardsOpen,
+  boardButtonHTML
 ) {
   return `
     <div class="admin-page personal-page personal-page-master">
@@ -791,6 +816,7 @@ function masterPageHTML(
       </div>
       <div class="personal-page-actions">
         <a href="#/admin" class="admin-manage-link">ניהול מערכת ומשתמשים</a>
+        ${boardButtonHTML}
       </div>
       <div class="master-top personal-top">
         <div class="master-fire">${masterFireHTML()}</div>
@@ -947,12 +973,13 @@ export async function mountPersonalPage(container, session) {
       // ~100 students one broadcast alone is ~100 rows -- fetch enough raw
       // rows that "last 8 sent items" below still covers several sends,
       // not just the latest one or two.
-      const [allUsers, recentItems, wheelSentences, streakRewards, streakClaims] = await Promise.all([
+      const [allUsers, recentItems, wheelSentences, streakRewards, streakClaims, recentComments] = await Promise.all([
         usersStore.getAll(),
         focusStore.getSentByAdmin(1000),
         dailyWheelStore.sentences.getAll(),
         streakStore.rewards.getAll(),
         streakStore.claims.getAll(),
+        commentsStore.getRecent(),
       ]);
       streakRewardsCache = streakRewards;
       streakClaimsCache = streakClaims;
@@ -1005,9 +1032,11 @@ export async function mountPersonalPage(container, session) {
           rewardById: new Map(streakRewardsCache.map((r) => [r.id, r])),
           editing: editingStreakRewardId ? streakRewardsCache.find((r) => r.id === editingStreakRewardId) : null,
         }),
-        openAccordions.has('streak-rewards')
-      ) + wheelDrawerHTML(wheelDrawerOpen);
+        openAccordions.has('streak-rewards'),
+        personalBoardButtonHTML(boardUnseen(session, [], recentComments))
+      ) + boardModalHTML([], recentComments, boardModalOpen) + wheelDrawerHTML(wheelDrawerOpen);
       wireViewToggle();
+      wireBoard();
       wakeFires(container);
       wireMasterFire(container);
       wireSentenceReel();
@@ -1243,24 +1272,7 @@ export async function mountPersonalPage(container, session) {
     });
   }
 
-  function wireStudentHandlers(resumeLessonId) {
-    const resumeDismiss = container.querySelector('#resumeDismissBtn');
-    if (resumeDismiss) {
-      resumeDismiss.addEventListener('click', (e) => {
-        e.preventDefault();
-        if (resumeLessonId) sessionStorage.setItem(RESUME_DISMISS_KEY, resumeLessonId);
-        render();
-      });
-    }
-
-    container.querySelectorAll('.focus-done-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        btn.disabled = true;
-        await focusStore.markDone(btn.dataset.id);
-        render();
-      });
-    });
-
+  function wireBoard() {
     // "לוח מודעות ועדכונים" popup -- opening it marks every broadcast seen
     // right away (the badge count is purely a local-storage "last seen"
     // timestamp, see boardSeenAt/markBoardSeen -- no server round trip
@@ -1283,6 +1295,27 @@ export async function mountPersonalPage(container, session) {
         if (e.target === boardOverlay) closeBoardModal();
       });
     }
+  }
+
+  function wireStudentHandlers(resumeLessonId) {
+    const resumeDismiss = container.querySelector('#resumeDismissBtn');
+    if (resumeDismiss) {
+      resumeDismiss.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (resumeLessonId) sessionStorage.setItem(RESUME_DISMISS_KEY, resumeLessonId);
+        render();
+      });
+    }
+
+    container.querySelectorAll('.focus-done-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        await focusStore.markDone(btn.dataset.id);
+        render();
+      });
+    });
+
+    wireBoard();
 
     // "צידה לדרך + הכלים שלי" popup.
     const trailBtn = container.querySelector('#trailToolsOpenBtn');
