@@ -1,0 +1,10 @@
+demo-local
+demo-dashboard.html
+# Not part of the site: docs, database structure, old archive, backup tools
+*.md
+*.sql
+hakasefet.zip
+.claude
+sentences-100.txt
+tools/backup
+tools/mockups/instant
