@@ -97,8 +97,11 @@ function boardSeenAt(session) {
   return localStorage.getItem(BOARD_SEEN_KEY_PREFIX + session.id);
 }
 
+// Newest item the board last showed: a phone whose clock runs behind must
+// still count everything on the board as seen.
+let boardNewest = 0;
 function markBoardSeen(session) {
-  localStorage.setItem(BOARD_SEEN_KEY_PREFIX + session.id, new Date().toISOString());
+  localStorage.setItem(BOARD_SEEN_KEY_PREFIX + session.id, new Date(Math.max(Date.now(), boardNewest)).toISOString());
 }
 
 // "12 בנובמבר, 14:32" -- compact, diary-style timestamp for a single entry.
@@ -417,6 +420,7 @@ function boardCommentHTML(c) {
 // What counts as new on the board: updates, and comments written by others.
 function boardUnseen(session, broadcastItems, comments) {
   const seenAt = boardSeenAt(session);
+  boardNewest = Math.max(0, ...[...broadcastItems, ...comments].map((i) => new Date(i.createdAt).getTime() || 0));
   return [...broadcastItems, ...comments.filter((c) => c.userId !== session.id)].filter(
     (i) => !seenAt || new Date(i.createdAt) > new Date(seenAt)
   ).length;
@@ -478,7 +482,7 @@ function trailModalHTML(journalEntries, isOpen) {
   return personalModalHTML('trail', 'צידה לדרך + הכלים שלי', body, isOpen);
 }
 
-export async function studentPageHTML(session, { boardModalOpen, trailModalOpen, wheelDrawerOpen, forceWheelHint = false }) {
+export async function studentPageHTML(session, { boardModalOpen, trailModalOpen, wheelDrawerOpen, forceWheelHint = false, boardSession = session }) {
   const [{ html: resumeHTML, resumeLessonId }, ownEntries, focusItems, journalEntries, recentComments] = await Promise.all([
     resumeBannerHTML(session),
     notebookStore.getForStudent(session.id),
@@ -488,7 +492,7 @@ export async function studentPageHTML(session, { boardModalOpen, trailModalOpen,
   ]);
   const broadcastItems = focusItems.filter((i) => i.broadcastId);
   const personalItems = focusItems.filter((i) => !i.broadcastId);
-  const unseenCount = boardUnseen(session, broadcastItems, recentComments);
+  const unseenCount = boardUnseen(boardSession, broadcastItems, recentComments);
 
   return {
     html: `
@@ -913,6 +917,7 @@ export async function mountPersonalPage(container, session) {
       trailModalOpen,
       wheelDrawerOpen,
       forceWheelHint: true,
+      boardSession: session,
     });
     container.innerHTML = `
       <div class="admin-page personal-view-toggle-wrap">${personalViewToggleHTML(true)}</div>
@@ -1253,7 +1258,8 @@ export async function mountPersonalPage(container, session) {
   }
 
   // Pure open/close for the two student popups -- used by the master's
-  // student-view preview (nothing is marked seen or saved there).
+  // student-view preview (nothing is saved there, except that the master's
+  // own board count is cleared, like on the master's page).
   function wireStudentPopups() {
     [['boardOpenBtn', 'boardOverlay', 'boardClose'], ['trailToolsOpenBtn', 'trailOverlay', 'trailClose']].forEach(([btnId, overlayId, closeId]) => {
       const btn = container.querySelector('#' + btnId);
@@ -1261,6 +1267,9 @@ export async function mountPersonalPage(container, session) {
       if (!btn || !overlay) return;
       btn.addEventListener('click', () => {
         overlay.hidden = false;
+        if (btnId !== 'boardOpenBtn') return;
+        markBoardSeen(session);
+        btn.querySelector('.personal-badge')?.remove();
       });
       const close = () => {
         overlay.hidden = true;
